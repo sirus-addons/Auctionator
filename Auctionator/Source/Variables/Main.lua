@@ -1,6 +1,6 @@
 local VERSION_8_3 = 6
 local POSTING_HISTORY_DB_VERSION = 1
-local VENDOR_PRICE_CACHE_DB_VERSION = 1
+local VENDOR_PRICE_CACHE_DB_VERSION = 2
 local SHOPPING_LISTS_VERSION = 1
 
 function Auctionator.Variables.Initialize()
