@@ -81,10 +81,10 @@ end
 
 function Auctionator.ReagentSearch.CacheVendorPrices()
   for i = 1, GetMerchantNumItems() do
-    local price, quantity, numAvailable = select(3, GetMerchantItemInfo(i))
+    local price, quantity, numAvailable, _, extendedCost = select(3, GetMerchantItemInfo(i))
     local itemLink = GetMerchantItemLink(i)
     local dbKey = Auctionator.Utilities.BasicDBKeyFromLink(itemLink)
-    if dbKey ~= nil and price ~= 0 and numAvailable == -1 then
+    if dbKey ~= nil and price ~= 0 and numAvailable == -1 and not extendedCost then
       AUCTIONATOR_VENDOR_PRICE_CACHE[dbKey] = price / quantity
     elseif dbKey ~= nil then
       AUCTIONATOR_VENDOR_PRICE_CACHE[dbKey] = nil
