@@ -6,14 +6,17 @@ local function SelectOwnItem(self)
     return
   end
 
+  local itemInfo = Auctionator.Utilities.ItemInfoFromLocation(itemLocation)
+  if not itemInfo or not AuctionatorTabs_Selling then return end
+
   -- Deselect any items in the "Sell" tab
   AuctionHouseFrame.ItemSellFrame:SetItem(nil, nil, false)
   AuctionHouseFrame.CommoditiesSellFrame:SetItem(nil, nil, false)
 
   AuctionatorTabs_Selling:Click()
 
-  local itemInfo = Auctionator.Utilities.ItemInfoFromLocation(itemLocation)
-  itemInfo.count = C_AuctionHouse.GetAvailablePostCount(itemLocation)
+  itemInfo.count = Auctionator.Selling.GetAvailablePostCount(itemInfo)
+  if itemInfo.count <= 0 then return end
 
   Auctionator.EventBus
     :RegisterSource(self, "ContainerFrameItemButton_OnModifiedClick hook")

@@ -10,5 +10,5 @@ function Auctionator.Search.Filters.ExactMixin:Init(filterTracker, browseResult,
 end
 
 function Auctionator.Search.Filters.ExactMixin:ExactMatchCheck(itemKeyInfo)
-  return string.lower(itemKeyInfo.itemName) == string.lower(self.match)
+  return itemKeyInfo and itemKeyInfo.itemName and strlower(itemKeyInfo.itemName) == strlower(self.match)
 end

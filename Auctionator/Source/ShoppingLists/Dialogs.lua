@@ -38,7 +38,7 @@ end
 
 local function InitializeDeleteDialog()
   StaticPopupDialogs[Auctionator.Constants.DialogNames.DeleteShoppingList] = {
-    text = "",
+    text = AUCTIONATOR_L_DELETE_LIST_CONFIRM,
     button1 = ACCEPT,
     button2 = CANCEL,
     timeout = 0,
@@ -54,7 +54,8 @@ local function InitializeDeleteDialog()
     OnAccept = function(self)
       Auctionator.EventBus:Fire(
         self,
-        Auctionator.ShoppingLists.Events.DeleteDialogOnAccept
+        Auctionator.ShoppingLists.Events.DeleteDialogOnAccept,
+        self.data
       )
     end
   };
@@ -80,14 +81,16 @@ local function InitializeRenameDialog()
       Auctionator.EventBus:Fire(
         self,
         Auctionator.ShoppingLists.Events.RenameDialogOnAccept,
-        self.editBox:GetText()
+        self.editBox:GetText(),
+        self.data
       )
     end,
     EditBoxOnEnterPressed = function(self)
       Auctionator.EventBus:Fire(
         self:GetParent(),
         Auctionator.ShoppingLists.Events.RenameDialogOnAccept,
-        self:GetText()
+        self:GetText(),
+        self:GetParent().data
       )
       self:GetParent():Hide()
     end,

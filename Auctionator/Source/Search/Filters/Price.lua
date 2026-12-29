@@ -6,7 +6,7 @@ function Auctionator.Search.Filters.PriceMixin:Init(filterTracker, browseResult,
 end
 
 function Auctionator.Search.Filters.PriceMixin:PriceCheck(price)
-  return
+  return type(price) == "number" and
     (
       --Minimum price check
       self.limits.min == nil or

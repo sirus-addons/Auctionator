@@ -17,7 +17,8 @@ function AuctionatorEventBusMixin:Register(listener, eventNames)
       self.registeredListeners[eventName] = {}
     end
 
-    table.insert(self.registeredListeners[eventName], listener)
+    local listeners = self.registeredListeners[eventName]
+    if not tIndexOf(listeners, listener) then table.insert(listeners, listener) end
     Auctionator.Debug.Message("AuctionatorEventBusMixin:Register", eventName)
   end
 
@@ -27,10 +28,9 @@ end
 -- Assumes events have been registered exactly once
 function AuctionatorEventBusMixin:Unregister(listener, eventNames)
   for _, eventName in ipairs(eventNames) do
-    table.remove(
-      self.registeredListeners[eventName],
-      tIndexOf(self.registeredListeners[eventName], listener)
-    )
+    local listeners = self.registeredListeners[eventName]
+    local index = listeners and tIndexOf(listeners, listener)
+    if index then table.remove(listeners, index) end
     Auctionator.Debug.Message("AuctionatorEventBusMixin:Unregister", eventName)
   end
 
@@ -58,7 +58,7 @@ function AuctionatorEventBusMixin:Fire(source, eventName, ...)
     error("All sources must be registered (" .. eventName .. ")")
   end
 
-  table.insert(self.queue, {sourceName = self.sources[source], eventName = eventName, params = {...}})
+  table.insert(self.queue, {sourceName = self.sources[source], eventName = eventName, params = {...}, count = select("#", ...)})
 
   Auctionator.Debug.Message(
     "AuctionatorEventBus:Fire()",
@@ -88,7 +88,7 @@ function AuctionatorEventBusMixin:Fire(source, eventName, ...)
       )
       for _, listener in ipairs(allListeners) do
         xpcall(function()
-          listener:ReceiveEvent(current.eventName, unpack(current.params))
+          listener:ReceiveEvent(current.eventName, unpack(current.params, 1, current.count))
         end, geterrorhandler())
       end
     end

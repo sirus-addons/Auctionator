@@ -1,6 +1,7 @@
 Auctionator.Search.Filters.FilterTrackerMixin = {}
 
-function Auctionator.Search.Filters.FilterTrackerMixin:Init(browseResult)
+function Auctionator.Search.Filters.FilterTrackerMixin:Init(browseResult, batch)
+  self.batch = batch
   self.result = true
   self.browseResult = browseResult
   -- Used to avoid giving a final result before all the filters have run
@@ -20,12 +21,13 @@ function Auctionator.Search.Filters.FilterTrackerMixin:SetWaiting(numNeededFilte
 end
 
 function Auctionator.Search.Filters.FilterTrackerMixin:CompleteCheck()
-  if self.waitingSet and self.waiting <= 0 then
+  if not self.complete and self.waitingSet and self.waiting <= 0 then
+    self.complete = true
     Auctionator.EventBus:RegisterSource(self, "Search Filter Tracker")
     if self.result then
-      Auctionator.EventBus:Fire(self, Auctionator.Search.Events.SearchResultsReady, {self.browseResult})
+      Auctionator.EventBus:Fire(self, Auctionator.Search.Events.SearchResultsReady, {self.browseResult}, self.batch)
     else
-      Auctionator.EventBus:Fire(self, Auctionator.Search.Events.SearchResultsReady, {})
+      Auctionator.EventBus:Fire(self, Auctionator.Search.Events.SearchResultsReady, {}, self.batch)
     end
     Auctionator.EventBus:UnregisterSource(self)
   end

@@ -13,16 +13,19 @@ function Auctionator.ShoppingLists.Create(listName)
 
   Auctionator.ShoppingLists.Sort()
 end
-function Auctionator.ShoppingLists.CreateTemporary(listName)
-  ErrorIfExists(listName)
-
-  table.insert(Auctionator.ShoppingLists.Lists, {
-    name = listName,
-    items = {},
-    isTemporary = true,
-  })
-
+function Auctionator.ShoppingLists.CreateTemporary(prefix)
+  local listName = prefix
+  local index = 1
+  while Auctionator.ShoppingLists.ListIndex(listName) do
+    local previous = Auctionator.ShoppingLists.GetListByName(listName)
+    if previous.isTemporary then return previous end
+    index = index + 1
+    listName = prefix .. " " .. index
+  end
+  local list = {name = listName, items = {}, isTemporary = true}
+  table.insert(Auctionator.ShoppingLists.Lists, list)
   Auctionator.ShoppingLists.Sort()
+  return list
 end
 
 function Auctionator.ShoppingLists.MakePermanent(listName)
@@ -71,7 +74,7 @@ function Auctionator.ShoppingLists.Prune()
   local lists = {}
 
   for _, list in ipairs(Auctionator.ShoppingLists.Lists) do
-    if not list.isTemporary then
+    if type(list) == "table" and not list.isTemporary then
       table.insert(lists, list)
     end
   end
@@ -93,8 +96,8 @@ end
 
 function Auctionator.ShoppingLists.Sort()
   table.sort(Auctionator.ShoppingLists.Lists, function(left, right)
-    local lowerLeft = string.lower(left.name)
-    local lowerRight = string.lower(right.name)
+    local lowerLeft = strlower(left.name)
+    local lowerRight = strlower(right.name)
 
     -- Handle case where names are the same, when ignoring lettercase
     if lowerLeft == lowerRight then

@@ -268,7 +268,9 @@ function AuctionatorSplashScreenMixin:OnShow()
 end
 
 function AuctionatorSplashScreenMixin:ReformatCheckbox()
-  self.HideCheckbox.CheckBox:SetSize(28, 28)
+  self.HideCheckbox.CheckBox:ClearAllPoints()
+  self.HideCheckbox.CheckBox:SetPoint("LEFT", self.HideCheckbox, "LEFT", 2, 0)
+  self.HideCheckbox.CheckBox:SetSize(26, 26)
   self.HideCheckbox.CheckBox:SetScript("OnClick", function()
     Auctionator.Config.Set(
       Auctionator.Config.Options.HIDE_SPLASH_SCREEN,
@@ -276,7 +278,8 @@ function AuctionatorSplashScreenMixin:ReformatCheckbox()
     )
   end)
 
-  self.HideCheckbox.CheckBox.Label:SetPoint("TOPLEFT", self.HideCheckbox.CheckBox, "TOPRIGHT", 3, -7 )
+  self.HideCheckbox.CheckBox.Label:ClearAllPoints()
+  self.HideCheckbox.CheckBox.Label:SetPoint("LEFT", self.HideCheckbox.CheckBox, "RIGHT", 3, 0)
 end
 
 function AuctionatorSplashScreenMixin:GetMostRecentVersion()

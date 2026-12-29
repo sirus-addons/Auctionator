@@ -1,9 +1,9 @@
 AuctionatorEscapeToCloseMixin = {}
 
 function AuctionatorEscapeToCloseMixin:OnShow()
-  SetOverrideBinding(self, true, "ESCAPE", string.format("CLICK %s:RightButton", self:GetName()))
+  Auctionator.Events.UpdateBindings(self, {true, "ESCAPE", string.format("CLICK %s:RightButton", self:GetName())})
 end
 
 function AuctionatorEscapeToCloseMixin:OnHide()
-  ClearOverrideBindings(self)
+  Auctionator.Events.UpdateBindings(self)
 end

@@ -5,6 +5,8 @@
         Mixin(self, AuctionatorCancellingFrameMixin)
         self:OnLoad()
       </OnLoad>
+      <OnHide>self:InvalidateCancellations()</OnHide>
+      <OnEvent>self:OnEvent(event)</OnEvent>
     </Scripts>
 
     <Anchors>
@@ -62,7 +64,7 @@
         </Anchors>
       </Frame>
 
-      <Frame name="$parentScan">
+      <Frame name="$parentScan" parentKey="Scan">
         <Scripts>
           <OnLoad>
             Mixin(self, AuctionatorUndercutScanMixin)

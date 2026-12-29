@@ -93,6 +93,7 @@ AUCTIONATOR_LOCALES.enUS = function()
   L["CONFIG_QUANTITIES_TEXT"] = "Choose the default quantity used for the different item categories."
 
   L["AUTHOR_HEADER"] = "Author"
+  L["CONTRIBUTORS_HEADER"] = "Contributors"
   L["TRANSLATORS_HEADER"] = "Translators"
   L["VERSION_HEADER"] = "Version"
   L["OPEN_ADDON_OPTIONS"] = "Open Addon Options"
@@ -181,6 +182,7 @@ AUCTIONATOR_LOCALES.enUS = function()
   L["OWNED_COLUMN"] = "Owned?"
 
   L["FULL_SCAN_BUTTON"] = "Full Scan"
+  L["FULL_SCAN_TOOLTIP_TEXT"] = "Scan all auction pages and save the lowest buyout prices. Keep the auction house open until the scan finishes."
 
   L["SPLASH_SCREEN_HEADER"] = "Welcome to Auctionator"
   L["SPLASH_830_DESCRIPTION"] = "Auctionator 8.3.0 is a complete re-write of Auctionator to work with the changes that Blizzard made to the Auction House in their 8.3 release. Please note that many of the features you may be used to from previous versions of Auctionator may not be implemented yet or may be in a different location! Please read the notes below for details."
@@ -313,6 +315,7 @@ AUCTIONATOR_LOCALES.enUS = function()
   L["NO_RESULTS"] = "No results found."
 
   L["UNDERCUT_SCAN"] = "Undercut Scan"
+  L["CANCEL_ALL"] = "Cancel All Auctions"
   L["CANCEL_UNDERCUT"] = "Cancel Undercut"
   L["NAME"] = "Name"
   L["QUANTITY"] = "Quantity"

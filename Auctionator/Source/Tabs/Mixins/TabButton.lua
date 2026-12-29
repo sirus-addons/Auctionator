@@ -6,7 +6,7 @@ function AuctionatorTabMixin:Initialize(name, tabTemplate, tabHeader, displayMod
   AuctionHouseFrameDisplayMode[name] = displayMode
 
   self.ahTitle = tabHeader
-  self.displayMode = displayMode
+  self.displayMode = name
   self:SetAttribute("displayMode", name)
 
   PanelTemplates_DeselectTab(self)
@@ -19,16 +19,15 @@ function AuctionatorTabMixin:Initialize(name, tabTemplate, tabHeader, displayMod
     tabTemplate
   )
   self.frameRef:Hide()
-  AuctionHouseFrame.tabsForDisplayMode[name] = #AuctionHouseFrame.Tabs
+  AuctionHouseFrame.tabsForDisplayMode[displayMode] = #AuctionHouseFrame.Tabs
   
   local middleDisabled = self.MiddleDisabled or _G[self:GetName().."MiddleDisabled"]
-  self:SetPoint("LEFT", AuctionHouseFrame.Tabs[#AuctionHouseFrame.Tabs - 1], "RIGHT", middleDisabled and -15 or 3, 0)
+  if middleDisabled then
+    self:SetPoint("LEFT", AuctionHouseFrame.Tabs[#AuctionHouseFrame.Tabs - 1], "RIGHT", -15, 0)
+  end
 end
 
 function AuctionatorTabMixin:Selected()
-  PanelTemplates_SetTab(AuctionHouseFrame, self)
-  PanelTemplates_SelectTab(self)
-
   PortraitFrameTemplate_SetTitle(AuctionHouseFrame, self.ahTitle)
 end
 

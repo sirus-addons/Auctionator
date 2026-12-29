@@ -18,7 +18,7 @@ local disenchantBlacklist = {
 
 local function isDisenchantable(itemInfo)
   return
-    #itemInfo == 0 or (
+    itemInfo[Auctionator.Constants.ITEM_INFO.RARITY] ~= nil and (
       (
         itemInfo[Auctionator.Constants.ITEM_INFO.ITEM_TYPE] == ITEM_CLASS_2 or
         itemInfo[Auctionator.Constants.ITEM_INFO.ITEM_TYPE] == ITEM_CLASS_4
@@ -30,18 +30,17 @@ local function isDisenchantable(itemInfo)
 end
 
 function Auctionator.Enchant.DisenchantStatus(itemInfo)
+  local eligible = isDisenchantable(itemInfo)
   return {
-    isDisenchantable = isDisenchantable(itemInfo),
-    supportedXpac = false
---      itemInfo[Auctionator.Constants.ITEM_INFO.XPAC] >= -- TODO: Fix
---        LE_EXPANSION_WARLORDS_OF_DRAENOR
+    isDisenchantable = eligible,
+    supportedXpac = eligible and Auctionator.Enchant.GetDisenchantReagents(itemInfo) ~= nil
   }
 end
 
 function Auctionator.Enchant.GetDisenchantReagents(itemInfo)
   local classID = armorClassID[itemInfo[Auctionator.Constants.ITEM_INFO.ITEM_TYPE]]
   local deTable = classID and Auctionator.Enchant.DE_TABLE[Auctionator.Enchant.DE_KEY(classID, itemInfo[Auctionator.Constants.ITEM_INFO.RARITY] or 2)]
-  if deTable then
+  if deTable and itemInfo[Auctionator.Constants.ITEM_INFO.ILEVEL] then
     for i = 1, #deTable do
       if (itemInfo[Auctionator.Constants.ITEM_INFO.ILEVEL] >= deTable[i][1] and itemInfo[Auctionator.Constants.ITEM_INFO.ILEVEL] <= deTable[i][2]) then
         return deTable[i]
@@ -69,9 +68,8 @@ function Auctionator.Enchant.GetDisenchantAuctionPrice(itemLink)
 
   for i = 3, #disenchantInfo, 3 do
     local reagentPrice = Auctionator.Database:GetPrice(tostring(disenchantInfo[i + 2]));
-    if reagentPrice then
-      price = price + (disenchantInfo[i] * disenchantInfo[i + 1] * reagentPrice);
-    end
+    if not reagentPrice then return nil end
+    price = price + (disenchantInfo[i] * disenchantInfo[i + 1] * reagentPrice)
   end
 
   return math.floor(price / 100)

@@ -12,6 +12,7 @@ local function IsCraftedCategory(itemType)
 end
 
 function Auctionator.Search.Filters.CraftedLevelMixin:Init(filterTracker, browseResult, limits)
+  if filterTracker.batch then filterTracker.batch[self] = true end
   Auctionator.EventBus:Register(self, CRAFTED_EVENTS)
 
   self.browseResult = browseResult
@@ -28,7 +29,7 @@ function Auctionator.Search.Filters.CraftedLevelMixin:TryComplete()
 
     local itemInfo = {GetItemInfo(itemKey.itemID)}
 
-    if #itemInfo == 0 then
+    if not itemInfo[1] then
       return
     end
 
@@ -62,15 +63,25 @@ function Auctionator.Search.Filters.CraftedLevelMixin:InRange(craftedLevel)
     )
 end
 
+function Auctionator.Search.Filters.CraftedLevelMixin:Cancel()
+  if self.complete then return end
+  self.complete = true
+  if self.filterTracker.batch then self.filterTracker.batch[self] = nil end
+  Auctionator.EventBus:Unregister(self, CRAFTED_EVENTS)
+end
+
 function Auctionator.Search.Filters.CraftedLevelMixin:PostComplete(result)
+  if self.complete then return end
+  self:Cancel()
   self.filterTracker:ReportFilterComplete(result)
 end
 
 function Auctionator.Search.Filters.CraftedLevelMixin:ReceiveEvent(eventName, blizzardName, itemID, ...)
-  if eventName ~= Auctionator.Search.Events.BlizzardInfo then
+  if self.complete or eventName ~= Auctionator.Search.Events.BlizzardInfo then
     return
   end
 
+  if type(itemID) == "table" then itemID = itemID.itemID end
   if (blizzardName == "GET_ITEM_INFO_RECEIVED" or
       blizzardName == "EXTRA_BROWSE_INFO_RECEIVED") and
      self.browseResult.itemKey.itemID == itemID then

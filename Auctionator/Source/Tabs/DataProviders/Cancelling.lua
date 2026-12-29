@@ -62,7 +62,7 @@ local DATA_EVENTS = {
 }
 
 local EVENT_BUS_EVENTS = {
-  Auctionator.Cancelling.Events.RequestCancel,
+  Auctionator.Cancelling.Events.CancelSent,
   Auctionator.Cancelling.Events.UndercutStatus,
   Auctionator.Cancelling.Events.UndercutScanStart,
 }
@@ -88,6 +88,9 @@ function AuctionatorCancellingDataProviderMixin:OnShow()
 end
 
 function AuctionatorCancellingDataProviderMixin:OnHide()
+  self.waitingforCancellation = {}
+  self.beenCancelled = {}
+  self.undercutInfo = {}
   Auctionator.EventBus:Unregister(self, EVENT_BUS_EVENTS)
 
   FrameUtil.UnregisterFrameForCustomEvents(self, DATA_EVENTS)
@@ -136,12 +139,13 @@ function AuctionatorCancellingDataProviderMixin:OnEvent(eventName, auctionID, ..
     end
 
   elseif eventName == "OWNED_AUCTIONS_UPDATED" then
+    self.waitingforCancellation = {}
     self:PopulateAuctions()
   end
 end
 
 function AuctionatorCancellingDataProviderMixin:ReceiveEvent(eventName, eventData, ...)
-  if eventName == Auctionator.Cancelling.Events.RequestCancel then
+  if eventName == Auctionator.Cancelling.Events.CancelSent then
     table.insert(self.waitingforCancellation, eventData)
 
   elseif eventName == Auctionator.Cancelling.Events.UndercutScanStart then
@@ -178,6 +182,29 @@ function AuctionatorCancellingDataProviderMixin:FilterAuction(auctionInfo)
   end
 end
 
+function AuctionatorCancellingDataProviderMixin:GetCancellableAuction(auctionID, sourceIndex)
+  if type(auctionID) ~= "number" or auctionID <= 0 or tIndexOf(self.waitingforCancellation, auctionID) then return end
+
+  local info = sourceIndex and C_AuctionHouse.GetOwnedAuctionInfo(sourceIndex)
+  if not info or info.auctionID ~= auctionID then
+    for index = 1, C_AuctionHouse.GetNumOwnedAuctions() do
+      info = C_AuctionHouse.GetOwnedAuctionInfo(index)
+      if info and info.auctionID == auctionID then break end
+    end
+  end
+  if info and info.auctionID == auctionID and info.itemKey and info.itemKey.itemID
+      and self:IsValidAuction(info) and C_AuctionHouse.CanCancelAuction(auctionID) then
+    return info
+  end
+end
+
+function AuctionatorCancellingDataProviderMixin:CanBulkCancelAuction(auctionID, sourceIndex)
+  if not self:IsShown() then return false end
+  local info = self:GetCancellableAuction(auctionID, sourceIndex)
+  return info and (not info.bidder or info.bidder == "") and self:FilterAuction(info)
+    and C_AuctionHouse.GetCancelCost(auctionID) == 0
+end
+
 function AuctionatorCancellingDataProviderMixin:PopulateAuctions()
   self:Reset()
 
@@ -188,11 +215,12 @@ function AuctionatorCancellingDataProviderMixin:PopulateAuctions()
     local info = C_AuctionHouse.GetOwnedAuctionInfo(index)
 
     --Only look at unsold and uncancelled (yet) auctions
-    if self:IsValidAuction(info) and self:FilterAuction(info) then
+    if info and info.itemKey and info.itemKey.itemID and self:IsValidAuction(info) and self:FilterAuction(info) then
       local price = info.buyoutAmount or info.bidAmount
       total = total + price * info.quantity
       table.insert(results, {
         id = info.auctionID,
+        sourceIndex = index,
         quantity = info.quantity,
         price = price,
         bidPrice = info.bidAmount,

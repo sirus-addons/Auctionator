@@ -35,13 +35,13 @@ end
 function AuctionatorListImportFrameMixin:OnImportClicked()
   local importString = self.ScrollFrame.ImportString:GetText()
 
-  if string.match(importString, "[\\^]") then
+  if string.find(importString, "^", 1, true) then
     Auctionator.Debug.Message("Import shopping list with 8.3+ format")
     Auctionator.ShoppingLists.BatchImportFromString(importString)
   elseif string.match(importString, "[*]") then
     Auctionator.Debug.Message("Import shopping list from old format")
     Auctionator.ShoppingLists.OldBatchImportFromString(importString)
-  elseif string.match(importString, "[,]") then
+  elseif string.match(importString, "[,]") or string.match(strtrim(importString), "^i?:?%d+$") then
     Auctionator.Debug.Message("Import shopping list from TSM group")
     Auctionator.ShoppingLists.TSMImportFromString(importString)
   end

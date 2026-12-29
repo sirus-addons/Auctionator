@@ -4,7 +4,6 @@ local ADVANCED_SEARCH_EVENTS = {
   "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
   "AUCTION_HOUSE_BROWSE_RESULTS_ADDED",
   "AUCTION_HOUSE_BROWSE_FAILURE",
-  "GET_ITEM_INFO_RECEIVED",
   "EXTRA_BROWSE_INFO_RECEIVED",
 }
 
@@ -86,9 +85,10 @@ function AuctionatorAdvancedSearchProviderMixin:GetSearchProvider()
 
   --Run the query, and save extra filter data for processing
   return function(searchTerm)
-    Auctionator.AH.SendBrowseQuery(searchTerm.query)
+    self:ResetFilters()
     self.currentFilter = searchTerm.extraFilters
-    self.waiting = 0
+    self.filterBatch = {}
+    Auctionator.AH.SendBrowseQuery(searchTerm.query, self)
   end
 end
 
@@ -107,9 +107,7 @@ function AuctionatorAdvancedSearchProviderMixin:OnSearchEventReceived(eventName,
   elseif eventName == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
     self:ProcessSearchResults(...)
   elseif eventName == "AUCTION_HOUSE_BROWSE_FAILURE" then
-    AuctionHouseFrame.BrowseResultsFrame.ItemList:SetCustomError(
-      RED_FONT_COLOR:WrapTextInColorCode(ERR_AUCTION_DATABASE_ERROR)
-    )
+    self:CancelSearch()
   else
     Auctionator.EventBus
       :RegisterSource(self, "Advanced Search Provider")
@@ -118,9 +116,22 @@ function AuctionatorAdvancedSearchProviderMixin:OnSearchEventReceived(eventName,
   end
 end
 
+function AuctionatorAdvancedSearchProviderMixin:ResetFilters()
+  self.waiting = 0
+  if self.registeredForEvents then
+    self.registeredForEvents = false
+    Auctionator.EventBus:Unregister(self, INTERNAL_SEARCH_EVENTS)
+  end
+  if self.filterBatch then
+    for filter in pairs(self.filterBatch) do filter:Cancel() end
+    self.filterBatch = nil
+  end
+end
+
 function AuctionatorAdvancedSearchProviderMixin:ProcessSearchResults(addedResults)
   Auctionator.Debug.Message("AuctionatorAdvancedSearchProviderMixin:ProcessSearchResults()")
   
+  addedResults = addedResults or {}
   if not self.registeredForEvents then
     self.registeredForEvents = true
     Auctionator.EventBus:Register(self, INTERNAL_SEARCH_EVENTS)
@@ -129,31 +140,38 @@ function AuctionatorAdvancedSearchProviderMixin:ProcessSearchResults(addedResult
   for index = 1, #addedResults do
     local filterTracker = CreateAndInitFromMixin(
       Auctionator.Search.Filters.FilterTrackerMixin,
-      addedResults[index]
+      addedResults[index], self.filterBatch
     )
     local filters = Auctionator.Search.Filters.Create(addedResults[index], self.currentFilter, filterTracker)
 
     filterTracker:SetWaiting(#filters)
   end
   self:AddResults({})
+  if self.waiting > 0 and Auctionator.AH.HasFullBrowseResults() then
+    local batch = self.filterBatch
+    C_Timer.After(10, function()
+      if batch == self.filterBatch and self.waiting > 0 then
+        self:ResetFilters()
+        self:AddResults({})
+      end
+    end)
+  end
 end
 
-function AuctionatorAdvancedSearchProviderMixin:ReceiveEvent(eventName, results)
-  if eventName == Auctionator.Search.Events.SearchResultsReady then
+function AuctionatorAdvancedSearchProviderMixin:ReceiveEvent(eventName, results, batch)
+  if eventName == Auctionator.Search.Events.SearchResultsReady and batch == self.filterBatch and self.waiting > 0 then
     self.waiting = self.waiting - 1
-    if self:HasCompleteTermResults() then
-      self.registeredForEvents = false
-      Auctionator.EventBus:Unregister(self, INTERNAL_SEARCH_EVENTS)
-    end
     self:AddResults(results)
   end
 end
 
-
 function AuctionatorAdvancedSearchProviderMixin:RegisterProviderEvents()
   self:RegisterEvents(ADVANCED_SEARCH_EVENTS)
+  self:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 end
 
 function AuctionatorAdvancedSearchProviderMixin:UnregisterProviderEvents()
   self:UnregisterEvents(ADVANCED_SEARCH_EVENTS)
+  self:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+  self:ResetFilters()
 end

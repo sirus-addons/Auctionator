@@ -5,6 +5,14 @@
         Mixin(self, AuctionatorSellingTabMixin)
         self:OnLoad()
       </OnLoad>
+      <OnShow>
+        local cancelling = self:GetParent().AuctionatorCancellingFrame
+        if cancelling and cancelling.needsRefresh then Auctionator.AH.QueryOwnedAuctions({}) end
+      </OnShow>
+      <OnHide>
+        local cancelling = self:GetParent().AuctionatorCancellingFrame
+        if cancelling then cancelling:InvalidateCancellations() end
+      </OnHide>
     </Scripts>
 
     <Anchors>

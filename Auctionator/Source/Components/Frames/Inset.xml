@@ -1,8 +1,8 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
   <Frame name="AuctionatorInsetTemplate" virtual="true">
-    <Attributes>
-      <Attribute name="layoutType" value="InsetFrameTemplate" type="string"/>
-    </Attributes>
+    <KeyValues>
+      <KeyValue key="layoutType" value="InsetFrameTemplate" type="string"/>
+    </KeyValues>
     <Layers>
       <Layer level="BACKGROUND">
         <Texture parentKey="Bg">
@@ -25,9 +25,9 @@
   </Frame>
 
   <Frame name="AuctionatorInsetDarkTemplate" virtual="true">
-    <Attributes>
-      <Attribute name="layoutType" value="InsetFrameTemplate" type="string"/>
-    </Attributes>
+    <KeyValues>
+      <KeyValue key="layoutType" value="InsetFrameTemplate" type="string"/>
+    </KeyValues>
     <Layers>
       <Layer level="BACKGROUND">
         <Texture parentKey="Bg">
@@ -50,9 +50,9 @@
   </Frame>
 
   <Frame name="AuctionatorInsetLeaveScrollSpaceTemplate" useParentLevel="true" virtual="true">
-    <Attributes>
-      <Attribute name="layoutType" value="InsetFrameTemplate" type="string"/>
-    </Attributes>
+    <KeyValues>
+      <KeyValue key="layoutType" value="InsetFrameTemplate" type="string"/>
+    </KeyValues>
     <Layers>
       <Layer level="BACKGROUND">
         <Texture parentKey="Bg">

@@ -1,8 +1,8 @@
 <Ui>
   <Frame name="AuctionatorSimplePanelTemplate" virtual="true">
-    <Attributes>
-      <Attribute name="layoutType" value="SimplePanelTemplate" type="string"/>
-    </Attributes>
+    <KeyValues>
+      <KeyValue key="layoutType" value="SimplePanelTemplate" type="string"/>
+    </KeyValues>
     <Size x="338" y="424"/>
     <Layers>
       <Layer level="BACKGROUND">

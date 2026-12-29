@@ -6,6 +6,11 @@ local ITEM_KEY_INFO_EVENTS = {
 
 function AuctionatorAHItemKeyLoaderFrameMixin:OnLoad()
   Auctionator.EventBus:RegisterSource(self, "AuctionatorItemKeyLoadingMixin")
+  self:Reset()
+end
+
+function AuctionatorAHItemKeyLoaderFrameMixin:Reset()
+  if self.registered then FrameUtil.UnregisterFrameForCustomEvents(self, ITEM_KEY_INFO_EVENTS) end
   self.waiting = {}
   self.cache = {}
   self.callbackMap = {}
@@ -13,12 +18,16 @@ function AuctionatorAHItemKeyLoaderFrameMixin:OnLoad()
   self.registered = false
 end
 
+local function CacheKey(itemKey)
+  return Auctionator.Utilities.ItemKeyString(itemKey) .. (itemKey.enchantID or 0) .. " " .. (itemKey.itemUnique or 0)
+end
+
 function AuctionatorAHItemKeyLoaderFrameMixin:Get(itemKey, callback)
-  local itemKeyString = Auctionator.Utilities.ItemKeyString(itemKey)
+  local itemKeyString = CacheKey(itemKey)
 
   local info = self.cache[itemKeyString]
   if info then
-    callback(info, true)
+    if callback then callback(info, true) end
     return
   end
 
@@ -32,10 +41,11 @@ function AuctionatorAHItemKeyLoaderFrameMixin:Get(itemKey, callback)
   info = C_AuctionHouse.GetItemKeyInfo(itemKey)
   if info then
     self.cache[itemKeyString] = info
-    for _, callback in ipairs(self.callbackMap[itemKeyString]) do
+    local callbacks = self.callbackMap[itemKeyString]
+    self.callbackMap[itemKeyString] = nil
+    for _, callback in ipairs(callbacks) do
       callback(info, false)
     end
-    self.callbackMap[itemKeyString] = nil
   else
     if self.waiting[itemKey.itemID] == nil then
       self.waiting[itemKey.itemID] = {}
@@ -55,9 +65,9 @@ function AuctionatorAHItemKeyLoaderFrameMixin:Get(itemKey, callback)
 end
 
 function AuctionatorAHItemKeyLoaderFrameMixin:MergeRequests(itemKey)
-  local keyString = Auctionator.Utilities.ItemKeyString(itemKey)
+  local keyString = CacheKey(itemKey)
   for _, key in ipairs(self.waiting[itemKey.itemID]) do
-    if keyString == Auctionator.Utilities.ItemKeyString(key) then
+    if keyString == CacheKey(key) then
       return
     end
   end

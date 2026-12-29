@@ -8,18 +8,26 @@ function Auctionator.AH.Queue:Init()
 end
 
 local function Dequeue(self)
-  if #self.queue > 0 then
-    Auctionator.AH.Internals.throttling:Call(self.queue[1])
-    table.remove(self.queue, 1)
+  local throttle = Auctionator.AH.Internals.throttling
+  while not self.closed and #self.queue > 0 and throttle:IsReady() do
+    local request = table.remove(self.queue, 1)
+    if not request.valid or request.valid() then
+      throttle:Call(request.run)
+      return
+    end
   end
 end
 
-function Auctionator.AH.Queue:Enqueue(func)
-  table.insert(self.queue, func)
+function Auctionator.AH.Queue:Clear()
+  self.closed = true
+  self.queue = {}
+  Auctionator.AH.ResetBrowse()
+end
 
-  if Auctionator.AH.Internals.throttling:IsReady() then
-    Dequeue(self)
-  end
+function Auctionator.AH.Queue:Enqueue(func, valid)
+  if self.closed then return end
+  table.insert(self.queue, {run = func, valid = valid})
+  Dequeue(self)
 end
 
 function Auctionator.AH.Queue:ReceiveEvent(event)

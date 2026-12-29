@@ -1,6 +1,8 @@
 function Auctionator.ReagentSearch.DoTradeSkillReagentsSearch()
   local id = GetTradeSkillSelectionIndex()
-  local skillName, _, _, _, altVerb = GetTradeSkillInfo(id);
+  if not id or id < 1 then return end
+  local skillName, skillType, _, _, altVerb = GetTradeSkillInfo(id)
+  if not skillName or skillType == "header" then return end
   if type(skillName) == "string" then
     skillName = string.gsub(skillName, "^"..AUCTIONATOR_L_ENCHANT, AUCTIONATOR_L_SCROLL_OF_ENCHANTS);
   end
@@ -8,7 +10,7 @@ function Auctionator.ReagentSearch.DoTradeSkillReagentsSearch()
 
   for i = 1, GetTradeSkillNumReagents(id) do
     local reagentName = GetTradeSkillReagentInfo(id, i);
-    table.insert(items, reagentName)
+    if reagentName then table.insert(items, reagentName) end
   end
 
   if altVerb then
@@ -23,28 +25,34 @@ function Auctionator.ReagentSearch.DoTradeSkillReagentsSearch()
   end
 end
 
+local function GetRecipeLink(id, reagent)
+  if reagent and GetTradeSkillReagentItemLink then
+    return GetTradeSkillReagentItemLink(id, reagent)
+  elseif not reagent and GetTradeSkillItemLink then
+    return GetTradeSkillItemLink(id)
+  end
+
+  local tip = AuctionatorScanningTooltip
+  if tip and tip.SetTradeSkillItem then
+    tip:ClearLines()
+    tip:SetTradeSkillItem(id, reagent)
+    return select(2, tip:GetItem())
+  end
+end
+
 function Auctionator.ReagentSearch.GetSkillReagentsTotal()
   local id = GetTradeSkillSelectionIndex()
-
+  if not id or id < 1 then return end
   local total = 0
 
   for i = 1, GetTradeSkillNumReagents(id) do
     local reagentCount = select(3, GetTradeSkillReagentInfo(id, i))
-    local link = GetTradeSkillReagentItemLink(id, i)
-    if link ~= nil then
-      local unitPrice
-
-      local dbKey = Auctionator.Utilities.BasicDBKeyFromLink(link)
-      if AUCTIONATOR_VENDOR_PRICE_CACHE[dbKey] ~= nil then
-        unitPrice = AUCTIONATOR_VENDOR_PRICE_CACHE[dbKey]
-      else
-        unitPrice = Auctionator.API.v1.GetAuctionPriceByItemLink(AUCTIONATOR_L_REAGENT_SEARCH, link)
-      end
-
-      if unitPrice ~= nil then
-        total = total + reagentCount * unitPrice
-      end
-    end
+    local link = GetRecipeLink(id, i)
+    local dbKey = Auctionator.Utilities.BasicDBKeyFromLink(link)
+    if not dbKey or not reagentCount then return end
+    local unitPrice = AUCTIONATOR_VENDOR_PRICE_CACHE[dbKey] or Auctionator.API.v1.GetAuctionPriceByItemLink(AUCTIONATOR_L_REAGENT_SEARCH, link)
+    if not unitPrice then return end
+    total = total + reagentCount * unitPrice
   end
 
   return total
@@ -52,15 +60,14 @@ end
 
 function Auctionator.ReagentSearch.GetAHProfit()
   local id = GetTradeSkillSelectionIndex()
-  local link = GetTradeSkillItemLink(id)
-
+  if not id or id < 1 then return end
+  local link = GetRecipeLink(id)
   local currentAH = link and Auctionator.API.v1.GetAuctionPriceByItemLink(AUCTIONATOR_L_REAGENT_SEARCH, link)
-  if currentAH == nil then
-    currentAH = 0
-  end
   local toCraft = Auctionator.ReagentSearch.GetSkillReagentsTotal()
+  if not currentAH or not toCraft then return end
 
-  return math.max(0, math.floor(currentAH * 0.95 - toCraft))
+  local quantity = math.max(1, GetTradeSkillNumMade(id) or 1)
+  return math.max(0, math.floor(currentAH * quantity * 0.95 - toCraft))
 end
 
 -- Add a button to the tradeskill frame to search the AH for the reagents.
@@ -84,7 +91,7 @@ function Auctionator.ReagentSearch.CacheVendorPrices()
     local price, quantity, numAvailable, _, extendedCost = select(3, GetMerchantItemInfo(i))
     local itemLink = GetMerchantItemLink(i)
     local dbKey = Auctionator.Utilities.BasicDBKeyFromLink(itemLink)
-    if dbKey ~= nil and price ~= 0 and numAvailable == -1 and not extendedCost then
+    if dbKey ~= nil and price and price > 0 and quantity and quantity > 0 and numAvailable == -1 and not extendedCost then
       AUCTIONATOR_VENDOR_PRICE_CACHE[dbKey] = price / quantity
     elseif dbKey ~= nil then
       AUCTIONATOR_VENDOR_PRICE_CACHE[dbKey] = nil

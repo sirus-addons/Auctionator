@@ -4,7 +4,8 @@ function Auctionator.DatabaseMixin:Init(db)
 end
 
 function Auctionator.DatabaseMixin:SetPrice(dbKey, newMinPrice, available)
-  if not self.db[dbKey] then
+  if not dbKey or type(newMinPrice) ~= "number" or newMinPrice <= 0 then return end
+  if type(self.db[dbKey]) ~= "table" then
     self.db[dbKey] = {
       l={}, -- Lowest low price on a given day
       h={}, -- Highest low price on a given day
@@ -19,7 +20,7 @@ function Auctionator.DatabaseMixin:SetPrice(dbKey, newMinPrice, available)
 end
 
 function Auctionator.DatabaseMixin:GetPrice(dbKey)
-  if self.db[dbKey] ~= nil then
+  if type(self.db[dbKey]) == "table" then
     return self.db[dbKey].m
   else
     return nil
@@ -45,19 +46,17 @@ function Auctionator.DatabaseMixin:ProcessScan(itemIndexes)
   local count = 0
 
   for dbKey, info in pairs(itemIndexes) do
-    count = count + 1
-
-    local minPrice = info[1].price
-    local available = 0
-
-    for i = 1, #info do
-      available = available + info[i].available
-      if info[i].price < minPrice then
-        minPrice = info[i].price
+    local minPrice, available = nil, 0
+    for _, entry in ipairs(info) do
+      if type(entry.price) == "number" and entry.price > 0 and type(entry.available) == "number" and entry.available > 0 then
+        available = available + entry.available
+        minPrice = minPrice and math.min(minPrice, entry.price) or entry.price
       end
     end
-
-    self:SetPrice(dbKey, minPrice, available)
+    if minPrice then
+      self:SetPrice(dbKey, minPrice, available)
+      count = count + 1
+    end
   end
 
   Auctionator.Debug.Message("Processing time: " .. tostring(debugprofilestop() - startTime))
@@ -71,17 +70,16 @@ end
 function Auctionator.DatabaseMixin:InternalUpdateHistory(dbKey, buyoutPrice, available)
   local daysSinceZero = GetScanDay()
 
-  local lowestLow  = self.db[dbKey].l[daysSinceZero]
-  local highestLow = self.db[dbKey].h[daysSinceZero]
-
-  if highestLow == nil or buyoutPrice > highestLow then
-    self.db[dbKey].h[daysSinceZero] = buyoutPrice
-    highestLow = buyoutPrice
+  local data = self.db[dbKey]
+  data.l = data.l or {}
+  data.h = data.h or {}
+  local highest = data.h[daysSinceZero]
+  local lowest = data.l[daysSinceZero] or highest
+  if not highest or buyoutPrice > highest then
+    data.h[daysSinceZero] = buyoutPrice
   end
-
-  -- save memory by only saving lowestLow when different from highestLow
-  if buyoutPrice < highestLow and (lowestLow == nil or buyoutPrice < lowestLow) then
-    self.db[dbKey].l[daysSinceZero] = buyoutPrice
+  if lowest and (lowest ~= buyoutPrice or data.l[daysSinceZero]) then
+    data.l[daysSinceZero] = math.min(lowest, buyoutPrice)
   end
 
   if available == nil then
@@ -117,29 +115,15 @@ function Auctionator.DatabaseMixin:Prune()
   local entriesPruned = 0
 
   for _, priceData in pairs(self.db) do
-
-    for day, _ in pairs(priceData.h) do
-      if day <= cutoffDay then
-        priceData.h[day] = nil
-
-        entriesPruned = entriesPruned +1
-      end
-    end
-
-    for day, _ in pairs(priceData.l) do
-      if day <= cutoffDay then
-        priceData.l[day] = nil
-
-        entriesPruned = entriesPruned +1
-      end
-    end
-
-    if priceData.a ~= nil then
-      for day, _ in pairs(priceData.a) do
-        if day <= cutoffDay then
-          priceData.a[day] = nil
-
-          entriesPruned = entriesPruned +1
+    if type(priceData) == "table" then
+      for _, field in ipairs({"h", "l", "a"}) do
+        if type(priceData[field]) == "table" then
+          for day in pairs(priceData[field]) do
+            if type(day) == "number" and day <= cutoffDay then
+              priceData[field][day] = nil
+              entriesPruned = entriesPruned + 1
+            end
+          end
         end
       end
     end
@@ -149,7 +133,7 @@ function Auctionator.DatabaseMixin:Prune()
 end
 
 function Auctionator.DatabaseMixin:GetPriceHistory(dbKey)
-  if self.db[dbKey] == nil then
+  if type(self.db[dbKey]) ~= "table" or type(self.db[dbKey].h) ~= "table" then
     return {}
   end
 
@@ -157,7 +141,10 @@ function Auctionator.DatabaseMixin:GetPriceHistory(dbKey)
 
   local results = {}
 
-  local sortedDays = Auctionator.Utilities.TableKeys(itemData.h)
+  local sortedDays = {}
+  for day in pairs(itemData.h) do
+    if type(day) == "number" then table.insert(sortedDays, day) end
+  end
   table.sort(sortedDays)
 
   for _, day in ipairs(sortedDays) do
@@ -166,7 +153,7 @@ function Auctionator.DatabaseMixin:GetPriceHistory(dbKey)
         day * 86400 + Auctionator.Constants.SCAN_DAY_0
      ),
      rawDay = day,
-     minSeen = itemData.l[day] or itemData.h[day],
+     minSeen = itemData.l and itemData.l[day] or itemData.h[day],
      maxSeen = itemData.h[day],
      -- Compatibility for when the a[vailable] field is unavailable
      available = itemData.a and itemData.a[day],

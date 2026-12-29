@@ -1,12 +1,13 @@
 function Auctionator.AH.Initialize()
+  Auctionator.AH.Queue.closed = false
   if Auctionator.AH.Internals ~= nil then
     return
   end
   Auctionator.AH.Internals = {}
 
-  if Auctionator.Config.Get(Auctionator.Config.Options.SILENCE_AUCTION_ERRORS) then
-    -- Silence excessive errors
-    ERR_AUCTION_DATABASE_ERROR = ""
+  hooksecurefunc(C_AuctionHouse, "SendBrowseQuery", Auctionator.AH.ResetBrowse)
+  if C_AuctionHouse.SearchForItemKeys then
+    hooksecurefunc(C_AuctionHouse, "SearchForItemKeys", Auctionator.AH.ResetBrowse)
   end
 
   Auctionator.AH.Internals.throttling = CreateFrame(

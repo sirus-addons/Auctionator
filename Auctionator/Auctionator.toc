@@ -1,7 +1,7 @@
-## Interface: 30300
+## Interface: 50400
 ## Title: Auctionator
 ## Version: 9.1.3
-## Author: Borjamacare, plusmouse
+## Author: Sirus
 ## X-Website: http://mods.curse.com/addons/wow/auctionator
 ## X-Localizations: enUS, itIT, deDE, ruRU, koKR, frFR, esES, esMX, zhTW, ptBR, zhCN
 ## Notes: |@Version: 12@|A lightweight addon that makes it easy and fast to buy, sell and manage auctions

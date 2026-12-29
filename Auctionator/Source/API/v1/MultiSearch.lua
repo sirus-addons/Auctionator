@@ -27,24 +27,17 @@ end
 
 local function StartSearch(callerID, cloned)
   -- Show the shopping list tab for results
+  local tab = AuctionHouseFrame.AuctionatorShoppingListFrame
+  if tab and tab.ListDropdown then tab.ListDropdown.searchNextTime = false end
   AuctionatorTabs_ShoppingLists:Click()
 
   local listName = callerID .. " (" .. AUCTIONATOR_L_TEMPORARY_LOWER_CASE .. ")"
 
-  -- Remove any old searches
-  if Auctionator.ShoppingLists.ListIndex(listName) ~= nil then
-    Auctionator.ShoppingLists.Delete(listName)
-  end
-
-  Auctionator.ShoppingLists.CreateTemporary(listName)
-
-  local list = Auctionator.ShoppingLists.GetListByName(listName)
-
+  local list = Auctionator.ShoppingLists.CreateTemporary(listName)
   list.items = cloned
 
   Auctionator.EventBus:RegisterSource(StartSearch, "API v1 Multi search start")
-    :Fire(StartSearch, Auctionator.ShoppingLists.Events.ListCreated, list)
-    :Fire(StartSearch, Auctionator.ShoppingLists.Events.ListSearchRequested, list)
+    :Fire(StartSearch, Auctionator.ShoppingLists.Events.ListCreated, list, true)
     :UnregisterSource(StartSearch)
 end
 

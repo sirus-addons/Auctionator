@@ -6,6 +6,7 @@
         self:OnLoad()
       </OnLoad>
       <OnShow>self:OnShow()</OnShow>
+      <OnHide>self:OnHide()</OnHide>
       <OnEvent>self:OnEvent(event, ...)</OnEvent>
     </Scripts>
 

@@ -16,6 +16,7 @@ function AuctionatorBagItemSelectedMixin:ProcessCursor()
 
   if location and C_AuctionHouse.IsSellItemValid(location, true) then
     local itemInfo = Auctionator.Utilities.ItemInfoFromLocation(location)
+    if not itemInfo then return false end
 
     if not Auctionator.EventBus:IsSourceRegistered(self) then
       Auctionator.EventBus:RegisterSource(self, "AuctionatorBagItemSelectedMixin")
