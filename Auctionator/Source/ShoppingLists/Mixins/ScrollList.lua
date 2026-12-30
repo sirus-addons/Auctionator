@@ -45,6 +45,7 @@ end
 function AuctionatorScrollListMixin:GetAllSearchTerms()
   local searchTerms = {}
 
+  if not self.currentList then return searchTerms end
   for _, name in ipairs(self.currentList.items) do
     table.insert(searchTerms, name)
   end
@@ -52,23 +53,36 @@ function AuctionatorScrollListMixin:GetAllSearchTerms()
   return searchTerms
 end
 
-function AuctionatorScrollListMixin:ReceiveEvent(eventName, eventData, ...)
+function AuctionatorScrollListMixin:ClearResults()
+  local events = Auctionator.ShoppingLists.Events
+  Auctionator.EventBus:Fire(self, events.ListSearchStarted, 0)
+  Auctionator.EventBus:Fire(self, events.ListSearchEnded, {})
+end
+
+function AuctionatorScrollListMixin:ReceiveEvent(eventName, eventData, option)
   Auctionator.Debug.Message("AuctionatorScrollListMixin:ReceiveEvent()", eventName, eventData)
 
   if eventName == Auctionator.ShoppingLists.Events.ListSelected then
-    self.currentList = eventData
+    local changed = self.currentList ~= eventData or self.items ~= eventData.items
+    if changed then self.searchProvider:CancelSearch() end
+    self.currentList, self.items = eventData, eventData.items
+    if changed and self.isInitialized then self.ScrollFrame.scrollBar:SetValue(0) end
 
-    if Auctionator.Config.Get(Auctionator.Config.Options.AUTO_LIST_SEARCH) then
+    if option == true or (option == nil and Auctionator.Config.Get(Auctionator.Config.Options.AUTO_LIST_SEARCH)) then
       self:StartSearch(self:GetAllSearchTerms())
+    elseif changed then
+      self:ClearResults()
     end
 
     self:RefreshScrollFrame()
   elseif eventName == Auctionator.ShoppingLists.Events.ListDeleted then
-    self.currentList = nil
+    self.searchProvider:CancelSearch()
+    self.currentList, self.items = nil, nil
+    self:ClearResults()
 
     self:RefreshScrollFrame()
   elseif eventName == Auctionator.ShoppingLists.Events.ListItemSelected then
-    self:StartSearch({ eventData })
+    if not option or option == self.items then self:StartSearch({ eventData }) end
   elseif eventName == Auctionator.ShoppingLists.Events.ListItemAdded then
     self:RefreshScrollFrame()
   elseif eventName == Auctionator.ShoppingLists.Events.ListItemReplaced then
@@ -78,11 +92,15 @@ function AuctionatorScrollListMixin:ReceiveEvent(eventName, eventData, ...)
   elseif eventName == Auctionator.ShoppingLists.Events.ListOrderChanged then
     self:RefreshScrollFrame()
   elseif eventName == Auctionator.ShoppingLists.Events.ListSearchRequested then
-    self:StartSearch(self:GetAllSearchTerms())
+    if self.currentList and (not eventData or eventData == self.currentList) then
+      self:StartSearch(self:GetAllSearchTerms())
+    end
   end
 end
 
 function AuctionatorScrollListMixin:StartSearch(searchTerms)
+  if not self.currentList or not self:GetParent():IsVisible() or (Auctionator.AH.Queue and Auctionator.AH.Queue.closed) then return end
+  if not self.searchProvider.complete then self.searchProvider:CancelSearch() end
   self.InsetFrame.ResultsText:SetText(Auctionator.Locales.Apply("LIST_SEARCH_START", self.currentList.name))
   self.InsetFrame.ResultsText:Show()
 
@@ -146,6 +164,8 @@ function AuctionatorScrollListMixin:Init()
 
     button:GetNormalTexture():SetAtlas(oddRow and "auctionhouse-rowstripe-1" or "auctionhouse-rowstripe-2");
     button:InitLine(self.currentList)
+    button.searching = not self.searchProvider.complete
+    button.dialogOpen = self:GetParent().isDialogOpen
     button:SetShown(false)
   end
 
@@ -182,6 +202,8 @@ function AuctionatorScrollListMixin:RefreshScrollFrame()
       buttons[i]:SetShown(false)
     end
 
+    self.ScrollFrame.scrollBar:SetValue(0)
+    HybridScrollFrame_Update(self.ScrollFrame, 0, 0)
     return
   end
 
@@ -197,7 +219,9 @@ function AuctionatorScrollListMixin:RefreshScrollFrame()
     local button = buttons[i]
 
     if visible then
-      button:Enable()
+      if button.items ~= self.items then button.dragStartY = nil end
+      button.currentList, button.items = self.currentList, self.items
+      button:UpdateEnabled()
       button:UpdateDisplay()
     end
 

@@ -5,7 +5,7 @@ local waitingForPricing = false
 -- Auctionator.Config.Options.SHIFT_STACK_TOOLTIPS: true to show stack price when [shift] is down
 -- Auctionator.Config.Options.AUCTION_TOOLTIPS: true if should show auction tips
 function Auctionator.Tooltip.ShowTipWithPricing(tooltipFrame, itemLink, itemCount)
-  if waitingForPricing then
+  if waitingForPricing or not Auctionator.Database or not AuctionatorScanningTooltip or not itemLink then
     return
   end
   -- Keep this commented out unless testing please.
@@ -146,7 +146,7 @@ function Auctionator.Tooltip.ShowTipWithPricingDBKey(tooltipFrame, dbKeys, itemL
     if disenchantInfo then
       for i = 3, #disenchantInfo, 3 do
         local percent = math.floor(disenchantInfo[i] * 100) / 100;
-        local deItem = GetItemInfo(string.format("Hitem:%s", disenchantInfo[i + 2]));
+        local deItem = GetItemInfo(disenchantInfo[i + 2]);
         if deItem == nil then
           deItem = "???"
         end
@@ -166,13 +166,14 @@ end
 -- count
 local isMultiplePricesPending = false
 function Auctionator.Tooltip.ShowTipWithMultiplePricing(tooltipFrame, itemEntries)
-  if isMultiplePricesPending then
+  if isMultiplePricesPending or not Auctionator.Database or not AuctionatorScanningTooltip or #itemEntries == 0 then
     return
   end
   isMultiplePricesPending = true
 
   local total = 0
   local itemCount = 0
+  local complete = true
   local itemLinks = {}
   for _, itemEntry in ipairs(itemEntries) do
     table.insert(itemLinks, itemEntry.link)
@@ -182,14 +183,17 @@ function Auctionator.Tooltip.ShowTipWithMultiplePricing(tooltipFrame, itemEntrie
     isMultiplePricesPending = false
     for index, dbKeys in ipairs(allKeys) do
       local itemEntry = itemEntries[index]
+      local count = itemEntry.count or 1
 
       tooltipFrame:AddLine(itemEntry.link)
-      Auctionator.Tooltip.ShowTipWithPricingDBKey(tooltipFrame, dbKeys, itemEntry.link, itemEntry.count)
+      Auctionator.Tooltip.ShowTipWithPricingDBKey(tooltipFrame, dbKeys, itemEntry.link, count)
       local auctionPrice = Auctionator.Database:GetFirstPrice(dbKeys)
       if auctionPrice ~= nil then
-        total = total + (auctionPrice * itemEntry.count)
+        total = total + auctionPrice * count
+      else
+        complete = false
       end
-      itemCount = itemCount + itemEntry.count
+      itemCount = itemCount + count
     end
 
     tooltipFrame:AddLine("  ")
@@ -197,7 +201,7 @@ function Auctionator.Tooltip.ShowTipWithMultiplePricing(tooltipFrame, itemEntrie
     tooltipFrame:AddDoubleLine(
       Auctionator.Locales.Apply("TOTAL_ITEMS_COLORED", itemCount),
       WHITE_FONT_COLOR:WrapTextInColorCode(
-        Auctionator.Utilities.CreatePaddedMoneyString(total)
+        complete and Auctionator.Utilities.CreatePaddedMoneyString(total) or L("UNKNOWN")
       )
     )
 

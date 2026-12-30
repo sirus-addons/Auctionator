@@ -80,6 +80,7 @@ function AuctionatorShoppingItemMixin:SetOnFinishedClicked(callback)
 end
 
 function AuctionatorShoppingItemMixin:OnFinishedClicked()
+  if not self:IsVisible() then return end
   self:Hide()
 
   if self:HasItemInfo() then

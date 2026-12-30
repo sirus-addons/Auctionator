@@ -58,6 +58,7 @@ end
 function AuctionatorShoppingListDataProviderMixin:ReceiveEvent(eventName, eventData, ...)
   if eventName == Auctionator.ShoppingLists.Events.ListSearchStarted then
     self:Reset()
+    self:SetDirty()
     if eventData ~= 0 then
       self.onSearchStarted()
     end

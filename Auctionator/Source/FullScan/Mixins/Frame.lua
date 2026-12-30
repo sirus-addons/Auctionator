@@ -20,6 +20,9 @@ function AuctionatorFullScanFrameMixin:ResetData()
 end
 
 function AuctionatorFullScanFrameMixin:InitiateScan()
+  if not Auctionator.AH.SupportsReplication() then
+    return Auctionator.AH.ReplicateItems()
+  end
   if self:CanInitiate() then
     Auctionator.EventBus:Fire(self, Auctionator.FullScan.Events.ScanStart)
 
@@ -29,7 +32,7 @@ function AuctionatorFullScanFrameMixin:InitiateScan()
 
     self:RegisterForEvents()
     Auctionator.Utilities.Message(AUCTIONATOR_L_STARTING_FULL_SCAN)
-    C_AuctionHouse.ReplicateItems()
+    Auctionator.AH.ReplicateItems()
     -- 10% complete after making the replicate request
     Auctionator.EventBus:Fire(self, Auctionator.FullScan.Events.ScanProgress, 0.1)
   else
@@ -62,14 +65,14 @@ end
 function AuctionatorFullScanFrameMixin:RegisterForEvents()
   Auctionator.Debug.Message("AuctionatorFullScanFrameMixin:RegisterForEvents()")
 
-  FrameUtil.RegisterFrameForEvents(self, FULL_SCAN_EVENTS)
+  FrameUtil.RegisterFrameForCustomEvents(self, FULL_SCAN_EVENTS)
   FrameUtil.RegisterFrameForCustomEvents(self, FULL_SCAN_CUSTOM_EVENTS)
 end
 
 function AuctionatorFullScanFrameMixin:UnregisterForEvents()
   Auctionator.Debug.Message("AuctionatorFullScanFrameMixin:UnregisterForEvents()")
 
-  FrameUtil.UnregisterFrameForEvents(self, FULL_SCAN_EVENTS)
+  FrameUtil.UnregisterFrameForCustomEvents(self, FULL_SCAN_EVENTS)
   FrameUtil.UnregisterFrameForCustomEvents(self, FULL_SCAN_CUSTOM_EVENTS)
 end
 
@@ -78,7 +81,8 @@ function AuctionatorFullScanFrameMixin:CacheScanData()
   Auctionator.EventBus:Fire(self, Auctionator.FullScan.Events.ScanProgress, 0.2)
 
   self:ResetData()
-  self.waitingForData = C_AuctionHouse.GetNumReplicateItems()
+  self.waitingForData = C_AuctionHouse.GetNumReplicateItems() or 0
+  if self.waitingForData == 0 then return self:EndProcessing() end
 
   self:ProcessBatch(
     0,
@@ -88,7 +92,7 @@ function AuctionatorFullScanFrameMixin:CacheScanData()
 end
 
 function AuctionatorFullScanFrameMixin:ProcessBatch(startIndex, stepSize, limit)
-  if startIndex >= limit then
+  if not self.inProgress or startIndex >= limit then
     return
   end
 
@@ -146,7 +150,7 @@ function AuctionatorFullScanFrameMixin:ProcessBatch(startIndex, stepSize, limit)
     i = i + 1
   end
 
-  C_Timer:After(0.01, function()
+  C_Timer.After(0.01, function()
     self:ProcessBatch(startIndex + stepSize, stepSize, limit)
   end)
 end
@@ -155,7 +159,7 @@ function AuctionatorFullScanFrameMixin:OnEvent(event, ...)
   if event == "REPLICATE_ITEM_LIST_UPDATE" then
     Auctionator.Debug.Message("REPLICATE_ITEM_LIST_UPDATE")
 
-    FrameUtil.UnregisterFrameForEvents(self, { "REPLICATE_ITEM_LIST_UPDATE" })
+    FrameUtil.UnregisterFrameForCustomEvents(self, { "REPLICATE_ITEM_LIST_UPDATE" })
     self:CacheScanData()
   elseif event =="AUCTION_HOUSE_CLOSED" then
     self:UnregisterForEvents()
@@ -175,6 +179,7 @@ end
 local function GetInfo(replicateInfo, itemLink)
   local count = replicateInfo[3]
   local buyoutPrice = replicateInfo[10]
+  if not count or count <= 0 or not buyoutPrice then return end
   local effectivePrice = buyoutPrice / count
   local available = replicateInfo[3]
     

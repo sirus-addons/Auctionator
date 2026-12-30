@@ -15,14 +15,19 @@ local classIdMap = {
   [ITEM_CLASS_16] = LE_ITEM_CLASS_GLYPH,
 }
 
-function Auctionator.Utilities.ItemInfoFromLocation(location)
-  local itemKey = C_AuctionHouse.GetItemKeyFromItem(location)
-  local itemType = C_AuctionHouse.GetItemCommodityStatus(location)
+function Auctionator.Utilities.ItemInfoFromLocation(location, itemKey)
+  itemKey = itemKey or C_AuctionHouse.GetItemKeyFromItem(location)
+  if not itemKey or not itemKey.itemID then return end
 
   local icon, itemCount, _, _, _, _, itemLink = GetContainerItemInfo(location:GetBagAndSlot())
 
-  local _, _, quality, _, _, classID = GetItemInfo(itemLink or itemKey.itemID)
-  classID = classIdMap[classID]
+  if not itemCount or itemCount < 1 then return end
+  local _, link, quality, _, _, classID = GetItemInfo(itemLink or itemKey.itemID)
+  if not quality or not link then return end
+  local itemType = C_AuctionHouse.GetItemCommodityStatus(location)
+  if not itemType or itemType == 0 then return end
+  itemLink = itemLink or link
+  classID = classIdMap[classID] or LE_ITEM_CLASS_MISCELLANEOUS
 
   -- The first time the AH is loaded sometimes when a full scan is running the
   -- quality info may not be available. This just gives a sensible fail value.

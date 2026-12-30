@@ -39,6 +39,7 @@ function AuctionatorShoppingListDropdownMixin:SetUpEvents()
   Auctionator.EventBus:Register(self, {
     Auctionator.ShoppingLists.Events.ListCreated,
     Auctionator.ShoppingLists.Events.ListDeleted,
+    Auctionator.ShoppingLists.Events.ListImported,
     Auctionator.ShoppingLists.Events.ListRenamed
   })
   FrameUtil.RegisterFrameForCustomEvents(self, {
@@ -54,26 +55,32 @@ function AuctionatorShoppingListDropdownMixin:Initialize()
     listEntry.notCheckable = true
     listEntry.text = list.name
     listEntry.value = index
-    listEntry.func = function(entry)
-      self:SelectList(Auctionator.ShoppingLists.Lists[tonumber(entry.value)])
+    local selected = list
+    listEntry.func = function()
+      self:SelectList(selected)
     end
 
     UIDropDownMenu_AddButton(listEntry)
   end
 end
 
-function AuctionatorShoppingListDropdownMixin:SelectList(selectedList)
+function AuctionatorShoppingListDropdownMixin:SelectList(selectedList, search)
+  if not selectedList or Auctionator.ShoppingLists.Lists[Auctionator.ShoppingLists.ListIndex(selectedList.name)] ~= selectedList then return end
+  Auctionator.ShoppingLists.CancelPendingImport()
   UIDropDownMenu_SetText(self, selectedList.name)
-  Auctionator.EventBus:Fire(self, Auctionator.ShoppingLists.Events.ListSelected, selectedList)
+  Auctionator.EventBus:Fire(self, Auctionator.ShoppingLists.Events.ListSelected, selectedList, search)
 end
 
-function AuctionatorShoppingListDropdownMixin:ReceiveEvent(eventName, eventData)
-  if eventName == Auctionator.ShoppingLists.Events.ListDeleted or eventName == Auctionator.ShoppingLists.Events.ListCreated then
-    UIDropDownMenu_Initialize(self, self.Initialize)
+function AuctionatorShoppingListDropdownMixin:ReceiveEvent(eventName, eventData, search)
+  if eventName == Auctionator.ShoppingLists.Events.ListDeleted then
+    Auctionator.ShoppingLists.CancelPendingImport()
+  end
+  if eventName ~= Auctionator.ShoppingLists.Events.ListRenamed then
+    UIDropDownMenu_Initialize(self, self.Initialize, "taint prevention")
   end
 
   if eventName == Auctionator.ShoppingLists.Events.ListCreated then
-    self:SelectList(eventData)
+    self:SelectList(eventData, search)
   end
 
   if eventName == Auctionator.ShoppingLists.Events.ListRenamed then

@@ -31,7 +31,7 @@ local SLASH_COMMANDS = {
 function Auctionator.SlashCmd.Handler(input)
   Auctionator.Debug.Message( 'Auctionator.SlashCmd.Handler', input )
 
-  if #input == 0 then
+  if not input or not input:find("%S") then
     Auctionator.SlashCmd.Help()
   else
     local command = Auctionator.Utilities.SplitCommand(input);

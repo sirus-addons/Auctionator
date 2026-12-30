@@ -8,6 +8,14 @@
     </Anchors>
 
     <Layers>
+      <Layer level="BACKGROUND">
+        <Texture name="$parentNormalTexture" parentKey="NormalTexture">
+          <Anchors>
+            <Anchor point="TOPLEFT" relativePoint="TOPLEFT" x="18"/>
+            <Anchor point="BOTTOMRIGHT" relativePoint="BOTTOMRIGHT"/>
+          </Anchors>
+        </Texture>
+      </Layer>
       <Layer level="OVERLAY">
         <Texture name="$parentSelectedHighlight" parentKey="SelectedHighlight" alphaMode="ADD" hidden="true">
           <Anchors>
@@ -17,7 +25,7 @@
         </Texture>
 
         <!-- Using a normal texture for highlight to control the behavior. -->
-        <Texture name="$parentHighlightTexture" parentKey="HighlightTexture" alphaMode="ADD" setAllPoints="true" hidden="true">
+        <Texture name="$parentHighlightTexture" parentKey="HighlightTexture" alphaMode="ADD" hidden="true">
           <Anchors>
             <Anchor point="TOPLEFT" relativePoint="TOPLEFT" x="18"/>
             <Anchor point="BOTTOMRIGHT" relativePoint="BOTTOMRIGHT"/>
@@ -35,12 +43,5 @@
       <OnEnter>self:OnEnter()</OnEnter>
       <OnLeave>self:OnLeave()</OnLeave>
     </Scripts>
-
-    <NormalTexture name="$parentNormalTexture" parentKey="NormalTexture" setAllPoints="true">
-      <Anchors>
-        <Anchor point="TOPLEFT" relativePoint="TOPLEFT" x="18"/>
-        <Anchor point="BOTTOMRIGHT" relativePoint="BOTTOMRIGHT"/>
-      </Anchors>
-    </NormalTexture>
   </Frame>
 </Ui>

@@ -20,7 +20,7 @@ function Auctionator.Variables.Initialize()
 end
 
 function Auctionator.Variables.InitializeSavedState()
-  if AUCTIONATOR_SAVEDVARS == nil then
+  if type(AUCTIONATOR_SAVEDVARS) ~= "table" then
     AUCTIONATOR_SAVEDVARS = {}
   end
   Auctionator.SavedState = AUCTIONATOR_SAVEDVARS
@@ -55,7 +55,7 @@ end
 local function ImportFromConnectedRealm(rootRealm)
   local connections = {}
   for realm in pairs(AUCTIONATOR_PRICE_DATABASE) do
-    if realm ~= "__dbversion" and NormalizeRealmName(realm) == rootRealm then
+    if type(realm) == "string" and realm ~= "__dbversion" and type(AUCTIONATOR_PRICE_DATABASE[realm]) == "table" and NormalizeRealmName(realm) == rootRealm then
       table.insert(connections, realm)
     end
   end
@@ -79,28 +79,28 @@ local function ImportFromConnectedRealm(rootRealm)
   return false
 end
 
+local function GetDatabase(data, version, name)
+  if type(data) == "table" and data.__dbversion == version then
+    return data
+  end
+  if data ~= nil then
+    local saved = Auctionator.SavedState
+    saved.previousDatabases = saved.previousDatabases or {}
+    local previous = saved.previousDatabases[name] or {}
+    table.insert(previous, data)
+    saved.previousDatabases[name] = previous
+  end
+  return {__dbversion = version}
+end
+
 function Auctionator.Variables.InitializeDatabase()
   Auctionator.Debug.Message("Auctionator.Database.Initialize()")
-  -- Auctionator.Utilities.TablePrint(AUCTIONATOR_PRICE_DATABASE, "AUCTIONATOR_PRICE_DATABASE")
-
-  -- First time users need the price database initialized
-  if AUCTIONATOR_PRICE_DATABASE == nil then
-    AUCTIONATOR_PRICE_DATABASE = {
-      ["__dbversion"] = VERSION_8_3
-    }
-  end
-
-  -- If we changed how we record item info we need to reset the DB
-  if AUCTIONATOR_PRICE_DATABASE["__dbversion"] ~= VERSION_8_3 then
-    AUCTIONATOR_PRICE_DATABASE = {
-      ["__dbversion"] = VERSION_8_3
-    }
-  end
+  AUCTIONATOR_PRICE_DATABASE = GetDatabase(AUCTIONATOR_PRICE_DATABASE, VERSION_8_3, "prices")
 
   local realm = Auctionator.Variables.GetConnectedRealmRoot()
 
   -- Check for current realm and initialize if not present
-  if AUCTIONATOR_PRICE_DATABASE[realm] == nil then
+  if type(AUCTIONATOR_PRICE_DATABASE[realm]) ~= "table" then
     if not ImportFromConnectedRealm(realm) then
       AUCTIONATOR_PRICE_DATABASE[realm] = {}
     end
@@ -113,12 +113,7 @@ end
 function Auctionator.Variables.InitializePostingHistory()
   Auctionator.Debug.Message("Auctionator.Variables.InitializePostingHistory()")
 
-  if AUCTIONATOR_POSTING_HISTORY == nil  or
-     AUCTIONATOR_POSTING_HISTORY["__dbversion"] ~= POSTING_HISTORY_DB_VERSION then
-    AUCTIONATOR_POSTING_HISTORY = {
-      ["__dbversion"] = POSTING_HISTORY_DB_VERSION
-    }
-  end
+  AUCTIONATOR_POSTING_HISTORY = GetDatabase(AUCTIONATOR_POSTING_HISTORY, POSTING_HISTORY_DB_VERSION, "posting")
 
   Auctionator.PostingHistory = CreateAndInitFromMixin(Auctionator.PostingHistoryMixin, AUCTIONATOR_POSTING_HISTORY)
 end
@@ -126,7 +121,7 @@ end
 local function ModernizeShopingLists()
   if not Auctionator.SavedState.ShoppingListsVersion then
     for _, list in ipairs(AUCTIONATOR_SHOPPING_LISTS) do
-      if type(list.items) == "table" then
+      if type(list) == "table" and type(list.items) == "table" then
         for index, item in ipairs(list.items) do
           if type(item) == "string" then
             local s, e = string.find(strlower(item), "изначальная тьма", 1, true)
@@ -142,7 +137,7 @@ local function ModernizeShopingLists()
 end
 
 function Auctionator.Variables.InitializeShoppingLists()
-  if AUCTIONATOR_SHOPPING_LISTS == nil then
+  if type(AUCTIONATOR_SHOPPING_LISTS) ~= "table" then
     AUCTIONATOR_SHOPPING_LISTS = {}
   else
     if Auctionator.SavedState.ShoppingListsVersion == nil or
@@ -151,6 +146,12 @@ function Auctionator.Variables.InitializeShoppingLists()
     end
   end
 
+  for index, list in ipairs(AUCTIONATOR_SHOPPING_LISTS) do
+    if type(list) == "table" then
+      if type(list.name) ~= "string" then list.name = tostring(index) end
+      if type(list.items) ~= "table" then list.items = {} end
+    end
+  end
   Auctionator.ShoppingLists.Lists = AUCTIONATOR_SHOPPING_LISTS
   Auctionator.ShoppingLists.Prune()
   Auctionator.ShoppingLists.Sort()
@@ -160,10 +161,5 @@ end
 function Auctionator.Variables.InitializeVendorPriceCache()
   Auctionator.Debug.Message("Auctionator.Variables.InitializeVendorPriceCache()")
 
-  if AUCTIONATOR_VENDOR_PRICE_CACHE == nil  or
-     AUCTIONATOR_VENDOR_PRICE_CACHE["__dbversion"] ~= VENDOR_PRICE_CACHE_DB_VERSION then
-    AUCTIONATOR_VENDOR_PRICE_CACHE = {
-      ["__dbversion"] = VENDOR_PRICE_CACHE_DB_VERSION
-    }
-  end
+  AUCTIONATOR_VENDOR_PRICE_CACHE = GetDatabase(AUCTIONATOR_VENDOR_PRICE_CACHE, VENDOR_PRICE_CACHE_DB_VERSION, "vendors")
 end

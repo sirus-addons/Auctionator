@@ -9,7 +9,7 @@ function AuctionatorScrollListLineMixin:InitLine(currentList)
   Auctionator.EventBus:RegisterSource(self, "Shopping List Line Item")
 
   Auctionator.EventBus:Register(self, {
-    Auctionator.ShoppingLists.Events.ListSelected,
+    Auctionator.ShoppingLists.Events.ListDeleted,
     Auctionator.ShoppingLists.Events.ListSearchStarted,
     Auctionator.ShoppingLists.Events.ListSearchEnded,
     Auctionator.ShoppingLists.Events.DialogOpened,
@@ -17,56 +17,52 @@ function AuctionatorScrollListLineMixin:InitLine(currentList)
   })
 
   self.currentList = currentList
+  self.items = currentList and currentList.items
 end
 
 function AuctionatorScrollListLineMixin:ReceiveEvent(eventName, eventData, ...)
-  if eventName == Auctionator.ShoppingLists.Events.ListSelected then
-    self.currentList = eventData
-  elseif eventName == Auctionator.ShoppingLists.Events.ListSearchStarted then
-    self:Disable()
-  elseif eventName == Auctionator.ShoppingLists.Events.ListSearchEnded then
-    self:Enable()
-  elseif eventName == Auctionator.ShoppingLists.Events.DialogOpened then
-    self:Disable()
-  elseif eventName == Auctionator.ShoppingLists.Events.DialogClosed then
-    self:Enable()
+  local events = Auctionator.ShoppingLists.Events
+  if eventName == events.ListDeleted then
+    self.currentList, self.items = nil, nil
+  elseif eventName == events.ListSearchStarted or eventName == events.ListSearchEnded then
+    self.searching = eventName == events.ListSearchStarted
+  elseif eventName == events.DialogOpened or eventName == events.DialogClosed then
+    self.dialogOpen = eventName == events.DialogOpened
   end
+  self:UpdateEnabled()
+end
+
+function AuctionatorScrollListLineMixin:UpdateEnabled()
+  self:SetEnabled(self.currentList ~= nil and not self.searching and not self.dialogOpen)
 end
 
 function AuctionatorScrollListLineMixin:GetListIndex()
-  for index, name in ipairs(self.currentList.items) do
-    if self.searchTerm == name then
-      return index
-    end
+  if not self:IsEnabled() or not self:IsVisible() or not self.currentList or self.currentList.items ~= self.items then return end
+  if self.dataIndex and self.searchTerm and self.items[self.dataIndex] == self.searchTerm then
+    return self.dataIndex
   end
 end
 
 function AuctionatorScrollListLineMixin:DeleteItem()
-  if self:IsEnabled() ~= 1 then
-    return
-  end
-
   local itemIndex = self:GetListIndex()
+  if not itemIndex then return end
 
-  table.remove(self.currentList.items, itemIndex)
+  table.remove(self.items, itemIndex)
   Auctionator.EventBus:Fire(self, Auctionator.ShoppingLists.Events.ListItemDeleted)
 end
 
 function AuctionatorScrollListLineMixin:EditItem()
-  if self:IsEnabled() ~= 1 then
-    return
-  end
+  local itemIndex = self:GetListIndex()
+  if not itemIndex then return end
 
-  Auctionator.EventBus:Fire(self, Auctionator.ShoppingLists.Events.EditListItem, self:GetListIndex())
+  Auctionator.EventBus:Fire(self, Auctionator.ShoppingLists.Events.EditListItem, itemIndex, self.items, self.searchTerm)
 end
 
 function AuctionatorScrollListLineMixin:ShiftItem(amount)
   local index = self:GetListIndex()
-  local otherItem = self.currentList.items[index + amount]
-  if otherItem ~= nil then
-    self.currentList.items[index] = otherItem
-    self.currentList.items[index + amount] = self.searchTerm
-  end
+  if not index or not self.items[index + amount] then return end
+
+  self.items[index], self.items[index + amount] = self.items[index + amount], self.items[index]
   Auctionator.EventBus:Fire(self, Auctionator.ShoppingLists.Events.ListOrderChanged)
 end
 
@@ -75,6 +71,7 @@ function AuctionatorScrollListLineMixin:UpdateDisplay()
 end
 
 function AuctionatorScrollListLineMixin:Populate(searchTerm, dataIndex)
+  if self.dataIndex ~= dataIndex or self.searchTerm ~= searchTerm then self.dragStartY = nil end
   self.searchTerm = searchTerm
   self.dataIndex = dataIndex
 end
@@ -115,7 +112,7 @@ function AuctionatorScrollListLineMixin:DetectDragStart()
 end
 
 function AuctionatorScrollListLineMixin:DetectDragEnd()
-  if IsMouseButtonDown("LeftButton") then
+  if self.dragStartY and IsMouseButtonDown("LeftButton") then
     local y = select(2, GetCursorPosition())
     if y > self.dragStartY then
       self:ShiftItem(-1)
@@ -144,5 +141,7 @@ function AuctionatorScrollListLineMixin:OnLeave()
 end
 
 function AuctionatorScrollListLineMixin:OnSelected()
-  Auctionator.EventBus:Fire(self, Auctionator.ShoppingLists.Events.ListItemSelected, self.searchTerm)
+  if self:GetListIndex() then
+    Auctionator.EventBus:Fire(self, Auctionator.ShoppingLists.Events.ListItemSelected, self.searchTerm, self.items)
+  end
 end

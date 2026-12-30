@@ -14,15 +14,15 @@
       <Anchor point="CENTER"/>
     </Anchors>
 
-    <Attributes>
-      <Attribute name="layoutType" value="SimplePanelTemplate" type="string"/>
-    </Attributes>
+    <KeyValues>
+      <KeyValue key="layoutType" value="SimplePanelTemplate" type="string"/>
+    </KeyValues>
 
     <Frames>
       <Frame name="$parentInset" parentKey="Inset" inherits="InsetFrameTemplate">
         <Anchors>
-          <Anchor point="TOPLEFT" x="4" y="-26"/>
-          <Anchor point="BOTTOMRIGHT" x="-6" y="26"/>
+          <Anchor point="TOPLEFT" x="5" y="-27"/>
+          <Anchor point="BOTTOMRIGHT" x="-7" y="36"/>
         </Anchors>
       </Frame>
 
@@ -54,7 +54,8 @@
           <Attribute name="labelText" value="AUCTIONATOR_L_SPLASH_HIDE_MESSAGE" type="string"/>
         </Attributes>
         <Anchors>
-          <Anchor point="TOPLEFT" relativeTo="$parentInset" relativePoint="BOTTOMLEFT" x="-20" y="2"/>
+          <Anchor point="TOPLEFT" relativeTo="$parentInset" relativePoint="BOTTOMLEFT"/>
+          <Anchor point="BOTTOMRIGHT" x="-7" y="5"/>
         </Anchors>
       </Frame>
 

@@ -15,28 +15,32 @@ function AuctionatorListSearchButtonMixin:SetUpEvents()
 
   Auctionator.EventBus:Register(self, {
     Auctionator.ShoppingLists.Events.ListSelected,
-    Auctionator.ShoppingLists.Events.ListCreated,
+    Auctionator.ShoppingLists.Events.ListDeleted,
     Auctionator.ShoppingLists.Events.ListSearchStarted,
-    Auctionator.ShoppingLists.Events.ListSearchEnded
+    Auctionator.ShoppingLists.Events.ListSearchEnded,
+    Auctionator.ShoppingLists.Events.DialogOpened,
+    Auctionator.ShoppingLists.Events.DialogClosed
   })
 end
 
 function AuctionatorListSearchButtonMixin:OnClick()
-  Auctionator.EventBus:Fire(self, Auctionator.ShoppingLists.Events.ListSearchRequested)
+  if self.currentList and self:IsEnabled() then
+    Auctionator.EventBus:Fire(self, Auctionator.ShoppingLists.Events.ListSearchRequested, self.currentList)
+  end
 end
 
 function AuctionatorListSearchButtonMixin:ReceiveEvent(eventName, eventData)
   Auctionator.Debug.Message("AuctionatorListSearchButtonMixin:ReceiveEvent " .. eventName, eventData)
 
-  if eventName == Auctionator.ShoppingLists.Events.ListSelected then
-    self:Enable()
-  elseif eventName == Auctionator.ShoppingLists.Events.ListCreated then
-    self:Enable()
-  elseif eventName == Auctionator.ShoppingLists.Events.ListSearchStarted then
-    self:Disable()
-  elseif eventName == Auctionator.ShoppingLists.Events.ListSearchEnded then
-    self:Enable()
-  elseif eventName == Auctionator.ShoppingLists.Events.ListDeleted then
-    self:Disable()
+  local events = Auctionator.ShoppingLists.Events
+  if eventName == events.ListSelected then
+    self.currentList = eventData
+  elseif eventName == events.ListDeleted then
+    self.currentList = nil
+  elseif eventName == events.ListSearchStarted or eventName == events.ListSearchEnded then
+    self.searching = eventName == events.ListSearchStarted
+  elseif eventName == events.DialogOpened or eventName == events.DialogClosed then
+    self.dialogOpen = eventName == events.DialogOpened
   end
+  self:SetEnabled(self.currentList ~= nil and not self.searching and not self.dialogOpen)
 end

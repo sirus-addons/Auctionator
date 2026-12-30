@@ -1,14 +1,6 @@
 function Auctionator.Utilities.BasicDBKeyFromLink(itemLink)
-  if itemLink ~= nil then
-    local _, _, itemString = string.find(itemLink, "^|c%x+|H(.+)|h%[.*%]")
-    if itemString ~= nil then
-      local linkType, itemId, _, _, _, _, _, _, _ = strsplit(":", itemString)
-      if linkType == "item" then
-        return itemId;
-      end
-    end
-  end
-  return nil
+  if type(itemLink) ~= "string" then return end
+  return itemLink:match("|Hitem:(%d+)") or itemLink:match("^item:(%d+)")
 end
 
 local function IsGear(itemLink)
@@ -24,6 +16,7 @@ function Auctionator.Utilities.DBKeyFromLink(itemLink, callback)
 
   local basicKey = Auctionator.Utilities.BasicDBKeyFromLink(itemLink)
 
+  if not basicKey then return callback({}) end
   if IsGear(itemLink) then
     local _, _, _, itemLevel = GetItemInfo(itemLink)
     if not itemLevel then
@@ -42,6 +35,7 @@ end
 
 function Auctionator.Utilities.DBKeysFromMultipleLinks(itemLinks, callback)
   local result = {}
+  if #itemLinks == 0 then return callback(result) end
 
   for index, link in ipairs(itemLinks) do
     Auctionator.Utilities.DBKeyFromLink(link, function(dbKeys)

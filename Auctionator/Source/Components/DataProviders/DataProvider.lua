@@ -237,7 +237,7 @@ function AuctionatorDataProviderMixin:GetCSV(callback)
     end
 
     if finish < self:GetCount() then
-      C_Timer:After(0, function()
+      C_Timer.After(0, function()
         DoRows(finish + 1, (finish - start) + finish + 1)
       end)
     else

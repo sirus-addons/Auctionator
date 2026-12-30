@@ -28,22 +28,19 @@ end
 
 function AuctionatorReagentSearchButtonMixin:ShowWhenRecipeAndAHOpen()
   local selectionIndex = GetTradeSkillSelectionIndex()
-  self:SetShown(AuctionHouseFrame ~= nil and AuctionHouseFrame:IsShown() and selectionIndex and selectionIndex <= GetNumTradeSkills())
+  local valid = selectionIndex and selectionIndex > 0 and selectionIndex <= GetNumTradeSkills()
+  self:SetShown(AuctionHouseFrame and AuctionHouseFrame:IsShown() and valid and select(2, GetTradeSkillInfo(selectionIndex)) ~= "header")
 end
 
 function AuctionatorReagentSearchButtonMixin:UpdateTotal()
-  local price
-
+  local price, label
   if Auctionator.Config.Get(Auctionator.Config.Options.CRAFTING_COST_SHOW_PROFIT) then
-    local price = WHITE_FONT_COLOR:WrapTextInColorCode(Auctionator.Utilities.CreateMoneyString(Auctionator.ReagentSearch.GetAHProfit()))
-
-    self.Total:SetText(AUCTIONATOR_L_PROFIT_COLON .. " " .. price)
-
+    price, label = Auctionator.ReagentSearch.GetAHProfit(), AUCTIONATOR_L_PROFIT_COLON
   else
-    local price = WHITE_FONT_COLOR:WrapTextInColorCode(Auctionator.Utilities.CreateMoneyString(Auctionator.ReagentSearch.GetSkillReagentsTotal()))
-
-    self.Total:SetText(AUCTIONATOR_L_TO_CRAFT_COLON .. " " .. price)
+    price, label = Auctionator.ReagentSearch.GetSkillReagentsTotal(), AUCTIONATOR_L_TO_CRAFT_COLON
   end
+  local value = price and Auctionator.Utilities.CreateMoneyString(price) or AUCTIONATOR_L_UNKNOWN
+  self.Total:SetText(label .. " " .. WHITE_FONT_COLOR:WrapTextInColorCode(value))
 end
 
 function AuctionatorReagentSearchButtonMixin:OnClick()
@@ -54,4 +51,5 @@ end
 
 function AuctionatorReagentSearchButtonMixin:OnEvent(...)
   self:ShowWhenRecipeAndAHOpen()
+  if self:IsVisible() then self:UpdateTotal() end
 end

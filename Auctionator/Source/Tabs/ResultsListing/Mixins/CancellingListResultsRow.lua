@@ -10,12 +10,9 @@ function AuctionatorCancellingListResultsRowMixin:OnClick(...)
     ChatEdit_InsertLink(self.rowData.itemLink)
 
   elseif not self.rowData.cancelled then
-    self.rowData.cancelled = true
-    self:ApplyFade()
-
     Auctionator.EventBus
       :RegisterSource(self, "CancellingListResultRow")
-      :Fire(self, Auctionator.Cancelling.Events.RequestCancel, self.rowData.id)
+      :Fire(self, Auctionator.Cancelling.Events.RequestCancel, self.rowData.id, self, AuctionHouseFrame.AuctionatorCancellingFrame)
       :UnregisterSource(self)
     end
 end

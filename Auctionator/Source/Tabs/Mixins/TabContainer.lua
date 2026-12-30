@@ -40,6 +40,7 @@ function AuctionatorTabContainerMixin:OnLoad()
     table.insert(self.Tabs, InitializeFromDetails(details))
   end
 
+  PanelTemplates_SetNumTabs(AuctionHouseFrame, #AuctionHouseFrame.Tabs)
   self:HookTabs()
 end
 
@@ -55,7 +56,7 @@ end
 
 function AuctionatorTabContainerMixin:IsAuctionatorFrame(displayMode)
   for _, frame in pairs(self.Tabs) do
-    if frame.displayMode == displayMode then
+    if AuctionHouseFrameDisplayMode[frame.displayMode] == displayMode then
       return true, frame
     end
   end
@@ -75,23 +76,12 @@ function AuctionatorTabContainerMixin:HookTabs()
       end
     end
 
-    -- Bail if our tab was not selected
-    if not isAuctionatorFrame then
-      local selectedTab = PanelTemplates_GetSelectedTab(frame)
-      if type(selectedTab) == "table" and (
-          frame.displayMode == AuctionHouseFrameDisplayMode.CommoditiesBuy or
-          frame.displayMode == AuctionHouseFrameDisplayMode.ItemBuy
-        ) then
-        PanelTemplates_SelectTab(selectedTab)
-      end
-      return
+    if isAuctionatorFrame then
+      tab:Selected()
+    elseif frame.displayMode == AuctionHouseFrameDisplayMode.CommoditiesBuy
+        or frame.displayMode == AuctionHouseFrameDisplayMode.ItemBuy then
+      PanelTemplates_SetTab(frame, frame.tabsForDisplayMode[AuctionHouseFrameDisplayMode.Buy])
+      frame:UpdateTitle()
     end
-
-    tab:Selected()
-
-    -- Idea derived from similar issue found at
-    -- https://www.townlong-yak.com/bugs/Kjq4hm-DisplayModeCommunitiesTaint
-    -- This way the displayMode ISN'T tainted, its just nil :)
-    AuctionHouseFrame.displayMode = nil
   end)
 end

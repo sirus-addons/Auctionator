@@ -1,8 +1,5 @@
 AuctionatorListExportFrameMixin = {}
 
-local ListDeleted = Auctionator.ShoppingLists.Events.ListDeleted
-local ListCreated = Auctionator.ShoppingLists.Events.ListCreated
-
 function AuctionatorListExportFrameMixin:OnLoad()
   Auctionator.Debug.Message("AuctionatorListExportFrameMixin:OnLoad()")
 
@@ -43,15 +40,10 @@ end
 
 function AuctionatorListExportFrameMixin:InitializeCheckBoxes()
   self.checkBoxPool = {}
-  self.listCount = #Auctionator.ShoppingLists.Lists
-
   -- Create enough frames for current number of lists
   for _, _ in ipairs(Auctionator.ShoppingLists.Lists) do
     self:AddToPool()
   end
-
-  -- Listen for create/delete events to add more to pool if necessary
-  Auctionator.EventBus:Register(self, { ListDeleted, ListCreated })
 end
 
 function AuctionatorListExportFrameMixin:AddToPool()
@@ -77,21 +69,6 @@ function AuctionatorListExportFrameMixin:AddToPool()
 
 end
 
-function AuctionatorListExportFrameMixin:ReceiveEvent(eventName)
-  if eventName == ListCreated then
-    -- On list creation, increment listCount, and add a new check box
-    -- to our pool, if necesssary
-    self.listCount = self.listCount + 1
-
-    if #self.checkBoxPool < self.listCount then
-      self:AddToPool()
-    end
-  elseif eventName == ListDeleted then
-    -- On list deletion, decrement listCount
-    self.listCount = self.listCount - 1
-  end
-end
-
 function AuctionatorListExportFrameMixin:RefreshLists()
   Auctionator.Debug.Message("AuctionatorListExportFrameMixin:RefreshLists()")
 
@@ -102,8 +79,12 @@ function AuctionatorListExportFrameMixin:RefreshLists()
   end
 
   for index, list in ipairs(Auctionator.ShoppingLists.Lists) do
-    self.checkBoxPool[index]:SetText(list.name)
-    self.checkBoxPool[index]:Show()
+    if not self.checkBoxPool[index] then self:AddToPool() end
+    local checkbox = self.checkBoxPool[index]
+    if checkbox.list ~= list then checkbox:SetChecked(false) end
+    checkbox.list = list
+    checkbox:SetText(list.name)
+    checkbox:Show()
 
     -- The 3 is for the padding adding when setting point for the checkbox
     height = height + self.checkBoxPool[index]:GetHeight() + 3
@@ -132,8 +113,10 @@ function AuctionatorListExportFrameMixin:OnExportClicked()
   local exportString = ""
 
   for _, checkbox in ipairs(self.checkBoxPool) do
-    if checkbox:IsVisible() and checkbox:GetChecked() then
-      exportString = exportString .. Auctionator.ShoppingLists.GetBatchExportString(checkbox:GetText()) .. "\n"
+    local list = checkbox.list
+    if checkbox:IsVisible() and checkbox:GetChecked() and list
+        and Auctionator.ShoppingLists.Lists[Auctionator.ShoppingLists.ListIndex(list.name)] == list then
+      exportString = exportString .. Auctionator.ShoppingLists.GetBatchExportString(list.name) .. "\n"
     end
   end
 

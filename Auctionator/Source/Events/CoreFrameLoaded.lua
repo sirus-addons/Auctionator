@@ -36,6 +36,7 @@
 local AUCTIONATOR_EVENTS = {
   -- Addon Initialization Events
   "VARIABLES_LOADED",
+  "PLAYER_REGEN_ENABLED",
   -- Trade Window Initialization Events
   "TRADE_SKILL_SHOW",
   -- Cache vendor prices event
@@ -47,6 +48,8 @@ local AUCTIONATOR_EVENTS = {
 local AUCTIONATOR_CUSTOM_EVENTS = {
   -- AH Window Initialization Events
   "AUCTION_HOUSE_SHOW",
+  "AUCTION_HOUSE_CLOSED",
+  "AUCTION_HOUSE_DISABLED",
 }
 
 -- Called from AuctionatorCore frame's OnLoad (defined in Auctionator.xml)

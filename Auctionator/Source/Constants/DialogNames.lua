@@ -3,6 +3,7 @@ Auctionator.Constants.DialogNames = {
   DeleteShoppingList = "AUCTIONATOR_DELETE_SHOPPING_LIST",
   AddItemToShoppingList = "AUCTIONATOR_ADD_ITEM_TO_SHOPPING_LIST",
   RenameShoppingList = "AUCTIONATOR_RENAME_SHOPPING_LIST",
+  CancelAuction = "AUCTIONATOR_CANCEL_AUCTION",
   BuyAuction = "AUCTIONATOR_BUY_AUCTION",
   ConfirmBidOnlyPrice = "AUCTIONATOR_CONFIRM_BID_ONLY_PRICE"
 }

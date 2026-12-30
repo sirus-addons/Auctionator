@@ -33,7 +33,8 @@ function AuctionatorShoppingListTabMixin:SetUpEvents()
 
   -- Auctionator Events
   Auctionator.EventBus:RegisterSource(self, "Auctionator Shopping List Tab")
-  Auctionator.EventBus:Register(self, { ListSelected, ListDeleted, ListItemSelected, EditListItem, DialogOpened, DialogClosed, ShowHistoricalPrices })
+  Auctionator.EventBus:Register(self, { ListSelected, ListDeleted, ListItemSelected, EditListItem, DialogOpened, DialogClosed,
+    ShowHistoricalPrices, Auctionator.ShoppingLists.Events.ListImported })
 end
 
 function AuctionatorShoppingListTabMixin:SetUpAddItemDialog()
@@ -79,24 +80,51 @@ function AuctionatorShoppingListTabMixin:SetUpItemHistoryDialog()
 end
 
 function AuctionatorShoppingListTabMixin:OnShow()
-  if self.selectedList ~= nil then
-    self.AddItem:Enable()
-  end
+  self:SetSelection(self.selectedList)
+end
+
+function AuctionatorShoppingListTabMixin:CloseEditors()
+  self.addingTo, self.editing, self.editingItemIndex, self.editingTerm = nil, nil, nil, nil
+  self.addItemDialog:Hide()
+  self.editItemDialog:Hide()
+  StaticPopup_Hide(Auctionator.Constants.DialogNames.DeleteShoppingList)
+  StaticPopup_Hide(Auctionator.Constants.DialogNames.RenameShoppingList)
+end
+
+function AuctionatorShoppingListTabMixin:OnHide()
+  Auctionator.ShoppingLists.CancelPendingImport()
+  self.selection = nil
+  self:CloseEditors()
+  StaticPopup_Hide(Auctionator.Constants.DialogNames.CreateShoppingList)
+  self.ScrollList.searchProvider:CancelSearch()
 end
 
 function AuctionatorShoppingListTabMixin:OnEvent(event, ...)
+  self:OnHide()
   self.addItemDialog:ResetAll()
-  self.addItemDialog:Hide()
 end
 
-function AuctionatorShoppingListTabMixin:ReceiveEvent(eventName, eventData)
+function AuctionatorShoppingListTabMixin:SetSelection(list)
+  self:CloseEditors()
+  self.selectedList = list
+  self.selection = list and { list = list, items = list.items }
+  self.AddItem:SetEnabled(list ~= nil and not self.isDialogOpen)
+end
+
+function AuctionatorShoppingListTabMixin:IsCurrentSelection(selection)
+  if not selection or selection ~= self.selection or not self:IsVisible() then return false end
+  local list = self.selectedList
+  return list == selection.list and list.items == selection.items
+    and Auctionator.ShoppingLists.Lists[Auctionator.ShoppingLists.ListIndex(list.name)] == list
+end
+
+function AuctionatorShoppingListTabMixin:ReceiveEvent(eventName, eventData, items, term)
   if eventName == ListSelected then
-    self.selectedList = eventData
-    self.AddItem:Enable()
+    self:SetSelection(eventData)
   elseif eventName == ListDeleted then
-    self.Rename:Disable()
-    self.AddItem:Disable()
-    self.ManualSearch:Disable()
+    self:SetSelection(nil)
+  elseif eventName == Auctionator.ShoppingLists.Events.ListImported and self.selectedList == eventData then
+    self.ListDropdown:SelectList(eventData, false)
 
   elseif eventName == DialogOpened then
     self.isDialogOpen = true
@@ -106,7 +134,7 @@ function AuctionatorShoppingListTabMixin:ReceiveEvent(eventName, eventData)
     self.ExportCSV:Disable()
   elseif eventName == DialogClosed then
     self.isDialogOpen = false
-    self.AddItem:Enable()
+    self.AddItem:SetEnabled(self.selectedList ~= nil)
     self.Export:Enable()
     self.Import:Enable()
     self.ExportCSV:Enable()
@@ -114,19 +142,17 @@ function AuctionatorShoppingListTabMixin:ReceiveEvent(eventName, eventData)
   elseif eventName == ShowHistoricalPrices and not self.isDialogOpen then
     self.itemHistoryDialog:Show()
 
-  elseif eventName == EditListItem then
+  elseif eventName == EditListItem and not self.isDialogOpen then
+    if items and (not self.selectedList or items ~= self.selectedList.items or items[eventData] ~= term) then return end
     self.editingItemIndex = eventData
     self:EditItemClicked()
   end
 end
 
 function AuctionatorShoppingListTabMixin:AddItemToList(newItemString)
-  if self.selectedList == nil then
-    Auctionator.Utilities.Message(
-      Auctionator.Locales.Apply("LIST_ADD_ERROR")
-    )
-    return
-  end
+  local selection = self.addingTo
+  self.addingTo = nil
+  if not self:IsCurrentSelection(selection) then return end
 
   table.insert(self.selectedList.items, newItemString)
 
@@ -134,25 +160,28 @@ function AuctionatorShoppingListTabMixin:AddItemToList(newItemString)
 end
 
 function AuctionatorShoppingListTabMixin:ReplaceItemInList(newItemString)
-  if self.selectedList == nil then
-    Auctionator.Utilities.Message(
-      Auctionator.Locales.Apply("LIST_ADD_ERROR")
-    )
-    return
-  end
+  local selection, index, term = self.editing, self.editingItemIndex, self.editingTerm
+  self.editing, self.editingItemIndex, self.editingTerm = nil, nil, nil
+  if not self:IsCurrentSelection(selection) or not term or selection.items[index] ~= term then return end
 
-  self.selectedList.items[self.editingItemIndex] = newItemString
+  selection.items[index] = newItemString
 
   Auctionator.EventBus:Fire(self, Auctionator.ShoppingLists.Events.ListItemReplaced, self.selectedList)
 end
 
 function AuctionatorShoppingListTabMixin:AddItemClicked()
+  if self.isDialogOpen or not self:IsCurrentSelection(self.selection) then return end
+  self.addingTo = self.selection
   self.addItemDialog:Show()
 end
 
 function AuctionatorShoppingListTabMixin:EditItemClicked()
+  if self.isDialogOpen or not self:IsCurrentSelection(self.selection) then return end
+  local term = self.selectedList.items[self.editingItemIndex]
+  if not term then return end
+  self.editing, self.editingTerm = self.selection, term
   self.editItemDialog:Show()
-  self.editItemDialog:SetItemString(self.selectedList.items[self.editingItemIndex])
+  self.editItemDialog:SetItemString(term)
 end
 
 function AuctionatorShoppingListTabMixin:ImportListsClicked()

@@ -172,16 +172,21 @@ function Auctionator.Config.IsValidOption(name)
   return false
 end
 
+local function CopySetting(value)
+  if type(value) == "table" then return CopyTable(value) end
+  return value
+end
+
 function Auctionator.Config.Create(constant, name, defaultValue)
   Auctionator.Config.Options[constant] = name
 
   defaults[Auctionator.Config.Options[constant]] = defaultValue
 
   if AUCTIONATOR_CONFIG ~= nil and AUCTIONATOR_CONFIG[name] == nil then
-    AUCTIONATOR_CONFIG[name] = defaultValue
+    AUCTIONATOR_CONFIG[name] = CopySetting(defaultValue)
   end
   if AUCTIONATOR_CHARACTER_CONFIG ~= nil and AUCTIONATOR_CHARACTER_CONFIG[name] == nil then
-    AUCTIONATOR_CHARACTER_CONFIG[name] = defaultValue
+    AUCTIONATOR_CHARACTER_CONFIG[name] = CopySetting(defaultValue)
   end
 end
 
@@ -217,29 +222,27 @@ function Auctionator.Config.Reset()
   AUCTIONATOR_CONFIG = {}
   AUCTIONATOR_CHARACTER_CONFIG = nil
   for option, value in pairs(defaults) do
-    AUCTIONATOR_CONFIG[option] = value
+    AUCTIONATOR_CONFIG[option] = CopySetting(value)
   end
 end
 
 function Auctionator.Config.Initialize()
-  if AUCTIONATOR_CONFIG == nil then
-    Auctionator.Config.Reset()
-  else
-    for option, value in pairs(defaults) do
-      if AUCTIONATOR_CONFIG[option] == nil then
-        Auctionator.Debug.Message("Setting default config for "..option)
-        AUCTIONATOR_CONFIG[option] = value
-      end
+  if type(AUCTIONATOR_CONFIG) ~= "table" then AUCTIONATOR_CONFIG = {} end
+  if type(AUCTIONATOR_CHARACTER_CONFIG) ~= "table" then AUCTIONATOR_CHARACTER_CONFIG = nil end
+  for option, value in pairs(defaults) do
+    if AUCTIONATOR_CONFIG[option] == nil then
+      Auctionator.Debug.Message("Setting default config for "..option)
+      AUCTIONATOR_CONFIG[option] = CopySetting(value)
     end
-    Auctionator.Config.InitializeCharacterConfig()
   end
+  Auctionator.Config.InitializeCharacterConfig()
 end
 
 function Auctionator.Config.InitializeCharacterConfig()
   if Auctionator.Config.IsCharacterConfig() then
     for key, value in pairs(AUCTIONATOR_CONFIG) do
       if AUCTIONATOR_CHARACTER_CONFIG[key] == nil then
-        AUCTIONATOR_CHARACTER_CONFIG[key] = value
+        AUCTIONATOR_CHARACTER_CONFIG[key] = CopySetting(value)
       end
     end
   end

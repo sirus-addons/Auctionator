@@ -68,18 +68,20 @@ function AuctionatorSearchDataProviderMixin:OnShow()
   Auctionator.EventBus:Register(self, {
     Auctionator.Selling.Events.SellSearchStart,
     Auctionator.Selling.Events.BagItemClicked,
-    Auctionator.Cancelling.Events.RequestCancel,
+    Auctionator.Cancelling.Events.CancelSent,
   })
 
   self:Reset()
 end
 
 function AuctionatorSearchDataProviderMixin:OnHide()
+  self.expectedItemKey = nil
+  self:UnregisterCustomEvent("AUCTION_CANCELED")
   FrameUtil.UnregisterFrameForCustomEvents(self, SEARCH_EVENTS)
   Auctionator.EventBus:Unregister(self, {
     Auctionator.Selling.Events.SellSearchStart,
     Auctionator.Selling.Events.BagItemClicked,
-    Auctionator.Cancelling.Events.RequestCancel,
+    Auctionator.Cancelling.Events.CancelSent,
   })
 end
 
@@ -91,7 +93,7 @@ function AuctionatorSearchDataProviderMixin:ReceiveEvent(eventName, itemKey)
     self.expectedItemKey = itemKey
   elseif eventName == Auctionator.Selling.Events.BagItemClicked then
     self.onResetScroll()
-  elseif eventName == Auctionator.Cancelling.Events.RequestCancel then
+  elseif eventName == Auctionator.Cancelling.Events.CancelSent then
     self:RegisterCustomEvent("AUCTION_CANCELED")
   end
 end
@@ -135,18 +137,16 @@ function AuctionatorSearchDataProviderMixin:OnEvent(eventName, itemRef, auctionI
     self:AppendEntries(self:ProcessCommodityResults(itemRef), true)
 
   elseif (eventName == "ITEM_SEARCH_RESULTS_UPDATED" and self.expectedItemKey ~= nil and
-          Auctionator.Utilities.ItemKeyString(self.expectedItemKey) == Auctionator.Utilities.ItemKeyString(itemRef)
+          Auctionator.Utilities.SameSearchKey(self.expectedItemKey, itemRef)
         ) then
     self.onPreserveScroll()
     self:Reset()
     self:AppendEntries(self:ProcessItemResults(itemRef), true)
 
-  else
-    if eventName == "AUCTION_CANCELED" then
-      self:UnregisterCustomEvent("AUCTION_CANCELED")
-    end
-
-    self.onPreserveScroll()
+  elseif eventName == "AUCTION_CANCELED" then
+    self:UnregisterCustomEvent("AUCTION_CANCELED")
+    if self.expectedItemKey then self:RefreshView() end
+  elseif eventName == "COMMODITY_PURCHASE_SUCCEEDED" and self.expectedItemKey and self.expectedItemKey.itemID == itemRef then
     self:RefreshView()
   end
 end
@@ -163,12 +163,27 @@ local function cancelShortcutEnabled()
   return Auctionator.Config.Get(Auctionator.Config.Options.SELLING_CANCEL_SHORTCUT) ~= Auctionator.Config.Shortcuts.NONE
 end
 
+local function SearchResults(key, count, getResult)
+  local index = count or 0
+  return function()
+    while index > 0 do
+      local info = getResult(key, index)
+      index = index - 1
+      if info and info.quantity and info.owners and info.totalNumberOfOwners
+          and (type(key) == "number" or info.itemKey)
+          and (not info.containsOwnerItem or info.auctionID) then
+        return info
+      end
+    end
+  end
+end
+
 function AuctionatorSearchDataProviderMixin:ProcessCommodityResults(itemID)
   local entries = {}
   local anyOwnedNotLoaded = false
 
-  for index = C_AuctionHouse.GetNumCommoditySearchResults(itemID), 1, -1 do
-    local resultInfo = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, index)
+  local count = C_AuctionHouse.GetNumCommoditySearchResults(itemID)
+  for resultInfo in SearchResults(itemID, count, C_AuctionHouse.GetCommoditySearchResultInfo) do
     local entry = {
       price = resultInfo.unitPrice,
       bidPrice = nil,
@@ -223,8 +238,8 @@ function AuctionatorSearchDataProviderMixin:ProcessItemResults(itemKey)
   local entries = {}
   local anyOwnedNotLoaded = false
 
-  for index = C_AuctionHouse.GetNumItemSearchResults(itemKey), 1, -1 do
-    local resultInfo = C_AuctionHouse.GetItemSearchResultInfo(itemKey, index)
+  local count = C_AuctionHouse.GetNumItemSearchResults(itemKey)
+  for resultInfo in SearchResults(itemKey, count, C_AuctionHouse.GetItemSearchResultInfo) do
     local entry = {
       price = resultInfo.buyoutAmount,
       bidPrice = resultInfo.bidAmount,
@@ -247,15 +262,10 @@ function AuctionatorSearchDataProviderMixin:ProcessItemResults(itemKey)
       entry.otherSellers = AUCTIONATOR_L_SELLERS_OVERFLOW_TEXT:format(entry.otherSellers, entry.totalNumberOfOwners - #entry.owners)
     end
 
-    if entry.itemLink ~= nil then
-      entry.level = Auctionator.Utilities.GetPetLevelFromLink(entry.itemLink)
-      entry.levelPretty = tostring(entry.level)
+    if entry.itemLink and (entry.itemLink:match("|H([^:]+):") == "battlepet" or entry.itemLink:match("^battlepet:")) then
+      entry.level = Auctionator.Utilities.GetPetLevelFromLink(entry.itemLink) or entry.level
     end
-
-    if entry.itemLink ~= nil then
-    --  local qualityColor = Auctionator.Utilities.GetQualityColorFromLink(entry.itemLink)
-    --  entry.levelPretty = "|c" .. qualityColor .. entry.level .. "|r"
-    end
+    entry.levelPretty = tostring(entry.level)
 
     if resultInfo.containsOwnerItem then
       -- Test if the auction has been loaded for cancelling

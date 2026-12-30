@@ -1,7 +1,7 @@
 AuctionatorListDeleteButtonMixin = {}
 
 local ListSelected = Auctionator.ShoppingLists.Events.ListSelected
-local ListCreated = Auctionator.ShoppingLists.Events.ListCreated
+local ListDeleted = Auctionator.ShoppingLists.Events.ListDeleted
 local DeleteDialogOnAccept = Auctionator.ShoppingLists.Events.DeleteDialogOnAccept
 
 function AuctionatorListDeleteButtonMixin:OnLoad()
@@ -14,15 +14,7 @@ end
 function AuctionatorListDeleteButtonMixin:SetUpEvents()
   Auctionator.EventBus:RegisterSource(self, "Shopping List Delete Button")
 
-  Auctionator.EventBus:Register(self, { ListSelected, ListCreated, DeleteDialogOnAccept })
-end
-
-function AuctionatorListDeleteButtonMixin:UpdateDisabled()
-  if #Auctionator.ShoppingLists.Lists == 0 then
-    self:Disable()
-  else
-    self:Enable()
-  end
+  Auctionator.EventBus:Register(self, { ListSelected, ListDeleted, DeleteDialogOnAccept })
 end
 
 function AuctionatorListDeleteButtonMixin:ReceiveEvent(eventName, eventData)
@@ -30,37 +22,26 @@ function AuctionatorListDeleteButtonMixin:ReceiveEvent(eventName, eventData)
 
   if eventName == ListSelected then
     self.currentList = eventData
-    self:UpdateDisabled()
-  elseif eventName == ListCreated then
-    self:UpdateDisabled()
+    self:SetEnabled(self.currentList ~= nil)
+  elseif eventName == ListDeleted then
+    self.currentList = nil
+    self:Disable()
   elseif eventName == DeleteDialogOnAccept then
-    self:DeleteList()
+    self:DeleteList(eventData)
   end
 end
 
 function AuctionatorListDeleteButtonMixin:OnClick()
-  local message = AUCTIONATOR_L_DELETE_LIST_NONE_SELECTED
-
-  if self.currentList ~= nil then
-    message = Auctionator.Locales.Apply("DELETE_LIST_CONFIRM", self.currentList.name)
-  end
-
-  StaticPopupDialogs[Auctionator.Constants.DialogNames.DeleteShoppingList].text = message
-  StaticPopup_Show(Auctionator.Constants.DialogNames.DeleteShoppingList)
+  local tab = self:GetParent()
+  if not self.currentList or tab.isDialogOpen or not tab:IsCurrentSelection(tab.selection) then return end
+  local dialog = Auctionator.Constants.DialogNames.DeleteShoppingList
+  StaticPopup_Show(dialog, self.currentList.name, nil, tab.selection)
 end
 
-function AuctionatorListDeleteButtonMixin:DeleteList()
-  if self.currentList == nil then
-    Auctionator.Utilities.Message(
-      Auctionator.Locales.Apply("LIST_DELETE_ERROR")
-    )
-    return
-  end
+function AuctionatorListDeleteButtonMixin:DeleteList(selection)
+  if not self:GetParent():IsCurrentSelection(selection) or selection.list ~= self.currentList then return end
 
   Auctionator.ShoppingLists.Delete(self.currentList.name)
-
-  self.currentList = nil
-  self:UpdateDisabled()
 
   Auctionator.EventBus:Fire(self, Auctionator.ShoppingLists.Events.ListDeleted)
 end

@@ -20,12 +20,12 @@ end
 function AuctionatorKeywordSearchProviderMixin:GetSearchProvider()
   Auctionator.Debug.Message("AuctionatorKeywordSearchProviderMixin:GetSearchProvider()")
 
-  return C_AuctionHouse.SendBrowseQuery
+  return function(query) Auctionator.AH.SendBrowseQuery(query, self) end
 end
 
 function AuctionatorKeywordSearchProviderMixin:HasCompleteTermResults()
   Auctionator.Debug.Message("AuctionatorKeywordSearchProviderMixin:HasCompleteTermResults()")
-  return C_AuctionHouse.HasFullBrowseResults()
+  return Auctionator.AH.HasFullBrowseResults()
 end
 
 function AuctionatorKeywordSearchProviderMixin:OnSearchEventReceived(eventName, ...)
@@ -36,16 +36,14 @@ function AuctionatorKeywordSearchProviderMixin:OnSearchEventReceived(eventName, 
   elseif eventName == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
     self:ProcessSearchResults(...)
   elseif eventName == "AUCTION_HOUSE_BROWSE_FAILURE" then
-    AuctionHouseFrame.BrowseResultsFrame.ItemList:SetCustomError(
-      RED_FONT_COLOR:WrapTextInColorCode(ERR_AUCTION_DATABASE_ERROR)
-    )
+    self:CancelSearch()
   end
 end
 
 function AuctionatorKeywordSearchProviderMixin:ProcessSearchResults(addedResults)
   Auctionator.Debug.Message("AuctionatorKeywordSearchProviderMixin:ProcessSearchResults()")
 
-  self:AddResults(addedResults)
+  self:AddResults(addedResults or {})
 end
 
 function AuctionatorKeywordSearchProviderMixin:RegisterProviderEvents()

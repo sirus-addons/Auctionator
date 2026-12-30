@@ -1,6 +1,7 @@
 local BAG_TABLE_LAYOUT = { }
 local BAG_EVENTS = {
   "BAG_UPDATE",
+  "GET_ITEM_INFO_RECEIVED",
 }
 local BAG_AUCTIONATOR_EVENTS = {
   Auctionator.Selling.Events.BagRefresh,
@@ -9,12 +10,17 @@ local BAG_AUCTIONATOR_EVENTS = {
 AuctionatorBagDataProviderMixin = CreateFromMixins(AuctionatorDataProviderMixin)
 
 function AuctionatorBagDataProviderMixin:Reload()
+  if self.pendingReload then return end
+  local token = {}
+  self.pendingReload = token
   self:Reset()
   self:LoadBagData()
 
   --Reload once more, as in some cases a full scan running/having run will cause
   --the initial load to miss items and some information
-  C_Timer:After(0.01, function()
+  C_Timer.After(0.01, function()
+    if self.pendingReload ~= token then return end
+    self.pendingReload = nil
     self:Reset()
     self:LoadBagData()
   end)
@@ -34,12 +40,13 @@ function AuctionatorBagDataProviderMixin:OnShow()
 end
 
 function AuctionatorBagDataProviderMixin:OnHide()
+  self.pendingReload = nil
   FrameUtil.UnregisterFrameForEvents(self, BAG_EVENTS)
   Auctionator.EventBus:Unregister(self, BAG_AUCTIONATOR_EVENTS)
 end
 
-local function IsIgnoredItemKey(location)
-  local keyString = Auctionator.Utilities.ItemKeyString(C_AuctionHouse.GetItemKeyFromItem(location))
+local function IsIgnoredItemKey(itemKey)
+  local keyString = Auctionator.Utilities.ItemKeyString(itemKey)
 
   return tIndexOf(Auctionator.Config.Get(Auctionator.Config.Options.SELLING_IGNORED_KEYS), keyString) ~= nil
 end
@@ -48,23 +55,22 @@ function AuctionatorBagDataProviderMixin:LoadBagData()
   Auctionator.Debug.Message("AuctionatorBagDataProviderMixin:LoadBagData()")
 
   local itemMap = {}
-  local orderedKeys = {}
+  self.missingItems = {}
   local results = {}
-  local index = 0
 
-  for bagId = 0, 4 do
+  for bagId = 0, NUM_BAG_SLOTS do
     for slot = 1, GetContainerNumSlots(bagId) do
-      index = index + 1
-
       local location = ItemLocation:CreateFromBagAndSlot(bagId, slot)
-      if location:IsValid() and not IsIgnoredItemKey(location) then
-        local itemInfo = Auctionator.Utilities.ItemInfoFromLocation(location)
+      local itemKey = location:IsValid() and C_AuctionHouse.GetItemKeyFromItem(location)
+      if itemKey and not IsIgnoredItemKey(itemKey) then
+        local itemInfo = Auctionator.Utilities.ItemInfoFromLocation(location, itemKey)
 
-        if itemInfo.quality ~= Enum.ItemQuality.Poor then
+        if not itemInfo then
+          self.missingItems[itemKey.itemID] = true
+        elseif itemInfo.quality ~= Enum.ItemQuality.Poor then
           local tempId = self:UniqueKey(itemInfo)
 
           if itemMap[tempId] == nil then
-            table.insert(orderedKeys, tempId)
             itemMap[tempId] = itemInfo
           else
             itemMap[tempId].count = itemMap[tempId].count + itemInfo.count
@@ -73,8 +79,6 @@ function AuctionatorBagDataProviderMixin:LoadBagData()
       end
     end
   end
-
-  orderedKeys = Auctionator.Utilities.ReverseArray(orderedKeys)
 
   for key, item in pairs(itemMap) do
     table.insert(results, item)
@@ -87,8 +91,8 @@ function AuctionatorBagDataProviderMixin:LoadBagData()
   self:AppendEntries(results, true)
 end
 
-function AuctionatorBagDataProviderMixin:OnEvent(...)
-  self:Reload()
+function AuctionatorBagDataProviderMixin:OnEvent(event, itemID)
+  if event == "BAG_UPDATE" or (self.missingItems and self.missingItems[itemID]) then self:Reload() end
 end
 
 function AuctionatorBagDataProviderMixin:UniqueKey(entry)
